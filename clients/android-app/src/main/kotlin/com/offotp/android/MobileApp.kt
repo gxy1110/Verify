@@ -743,9 +743,10 @@ private fun ConfirmPairingScreen(
         }
 
         DkCard(containerColor = colors.primaryContainer) {
-            if (!request.sourceHint.isNullOrBlank()) {
+            val sourceHint = request.sourceHint
+            if (!sourceHint.isNullOrBlank()) {
                 DkText(
-                    text = request.sourceHint,
+                    text = sourceHint,
                     style = DkTextStyle.Label,
                     color = colors.onPrimaryContainer,
                 )
@@ -1069,9 +1070,10 @@ private fun SettingsScreen(
         listState = listState,
         chromeState = chromeState,
     ) {
-        if (state.bannerMessage != null) {
+        val settingsBanner = state.bannerMessage
+        if (settingsBanner != null) {
             DkSnackbar(
-                message = state.bannerMessage,
+                message = settingsBanner,
                 onDismiss = controller::dismissBanner,
                 modifier = Modifier.padding(bottom = DkSpacing.sm),
             )
