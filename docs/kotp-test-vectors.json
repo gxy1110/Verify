@@ -1,0 +1,90 @@
+{
+  "schema": "KOTP-TEST-VECTORS-V1",
+  "protocol": "OFFOTP-V1",
+  "stepSeconds": 30,
+  "digits": 6,
+  "keys": {
+    "KEY_A1": {
+      "encoded": "0482-0C20-A0RK-4CSM-6MV3-EE1S-60RK-4CSM-6MV3-EE1S-61DD-JWH6",
+      "version": 1,
+      "keyId": "ea9d1d0b9c50a1e7c94af5f5e83a08a3",
+      "fingerprint": "XAEH-T2WW"
+    },
+    "MESSY_A1": {
+      "encoded": "O482 Oc2O aOrk 4csm 6mv3 eels 6Ork 4csm 6mv3 eels 6ldd jwh6",
+      "canonical": "0482-0C20-A0RK-4CSM-6MV3-EE1S-60RK-4CSM-6MV3-EE1S-61DD-JWH6",
+      "version": 1,
+      "keyId": "ea9d1d0b9c50a1e7c94af5f5e83a08a3",
+      "fingerprint": "XAEH-T2WW"
+    },
+    "KEY_A2": {
+      "encoded": "06NB-QK6X-XRRK-4CSM-6MV3-EE1S-60RK-4CSM-6MV3-EE1S-611J-7GCW",
+      "version": 1,
+      "fingerprint": "A0KE-NJY4"
+    },
+    "KEY_B1": {
+      "encoded": "0482-0C20-A2GV-5GYM-WQV0-E619-795N-RVBY-HY81-28HK-8JRT-7XZS",
+      "version": 1,
+      "fingerprint": "BGTT-GB5T"
+    },
+    "KEY_V2": {
+      "encoded": "0882-0C20-A0RK-4CSM-6MV3-EE1S-60RK-4CSM-6MV3-EE1S-60PR-JKYE",
+      "version": 2,
+      "fingerprint": "WV8A-BJ6H"
+    }
+  },
+  "positiveVectors": [
+    { "id": "TV-01", "keyRef": "KEY_A1", "allowAnyVersion": false, "unixSec": 0, "expectedOtp": "394840", "rfc6238Sha1": "755224", "rfc6238Sha256": "875740", "note": "Epoch 起点下边界 (counter=0)" },
+    { "id": "TV-02", "keyRef": "KEY_A1", "allowAnyVersion": false, "unixSec": 29, "expectedOtp": "394840", "rfc6238Sha1": "755224", "rfc6238Sha256": "875740", "note": "同一时间片末秒 (counter=0)" },
+    { "id": "TV-03", "keyRef": "KEY_A1", "allowAnyVersion": false, "unixSec": 30, "expectedOtp": "253887", "rfc6238Sha1": "287082", "rfc6238Sha256": "247374", "note": "时间片切换边界 (counter=1)" },
+    { "id": "TV-04", "keyRef": "KEY_A1", "allowAnyVersion": false, "unixSec": 59, "expectedOtp": "253887", "rfc6238Sha1": "287082", "rfc6238Sha256": "247374", "note": "时间片末秒 (counter=1)" },
+    { "id": "TV-05", "keyRef": "KEY_A1", "allowAnyVersion": false, "unixSec": 1797936240, "expectedOtp": "007476", "rfc6238Sha1": "780769", "rfc6238Sha256": "861738", "note": "双前导零保护验证 (007476)" },
+    { "id": "TV-06", "keyRef": "MESSY_A1", "allowAnyVersion": false, "unixSec": 1797936000, "expectedOtp": "613498", "rfc6238Sha1": "128434", "rfc6238Sha256": "782002", "note": "小写/空格/O->0/I,L->1 归一化" },
+    { "id": "TV-07", "keyRef": "KEY_A2", "allowAnyVersion": false, "unixSec": 1797936000, "expectedOtp": "238810", "rfc6238Sha1": "128434", "rfc6238Sha256": "782002", "note": "同主密钥不同 issuerTag 隔离" },
+    { "id": "TV-08", "keyRef": "KEY_B1", "allowAnyVersion": false, "unixSec": 1797936000, "expectedOtp": "352631", "rfc6238Sha1": "175714", "rfc6238Sha256": "215233", "note": "不同主密钥验证" },
+    { "id": "TV-09", "keyRef": "KEY_A1", "allowAnyVersion": false, "unixSec": 2147483647, "expectedOtp": "558074", "rfc6238Sha1": "703886", "rfc6238Sha256": "482412", "note": "32-bit int 上界 (2038年)" },
+    { "id": "TV-10", "keyRef": "KEY_A1", "allowAnyVersion": false, "unixSec": 4294967296, "expectedOtp": "898945", "rfc6238Sha1": "791428", "rfc6238Sha256": "257617", "note": "64-bit counter (2^32 秒)" },
+    { "id": "TV-11", "keyRef": "KEY_V2", "allowAnyVersion": true, "unixSec": 1797936000, "expectedOtp": "891024", "rfc6238Sha1": "128434", "rfc6238Sha256": "782002", "note": "版本号域分隔 (v2 仅算法向量允许)" },
+    { "id": "TV-12", "keyRef": "KEY_A1", "allowAnyVersion": false, "unixSec": 1797935970, "expectedOtp": "168379", "rfc6238Sha1": "392601", "rfc6238Sha256": "104424", "note": "基准时间 -1 步窗口验证" },
+    { "id": "TV-13", "keyRef": "KEY_A1", "allowAnyVersion": false, "unixSec": 1797936030, "expectedOtp": "719924", "rfc6238Sha1": "415197", "rfc6238Sha256": "151953", "note": "基准时间 +1 步窗口验证" }
+  ],
+  "windowVerificationChecks": {
+    "keyRef": "KEY_A1",
+    "baseUnixSec": 1797936000,
+    "accepts": [
+      { "code": "168379", "expectedOffset": -1 },
+      { "code": "613498", "expectedOffset": 0 },
+      { "code": "719924", "expectedOffset": 1 }
+    ],
+    "rejects": [
+      { "unixSecOfCode": 1797936060, "note": "t+60 (+2 步) 必须拒绝" }
+    ]
+  },
+  "negativeVectors": [
+    {
+      "id": "NEG-01",
+      "kind": "CHECKSUM_MISMATCH",
+      "input": "0482-0C20-A0RK-4CSM-6MV3-EE1S-60RK-4CSM-6MV3-EE1S-61DD-JWH0",
+      "expectedError": "E_CHK_FAIL"
+    },
+    {
+      "id": "NEG-02",
+      "kind": "INVALID_CHARACTER",
+      "input": "U482-0C20-A0RK-4CSM-6MV3-EE1S-60RK-4CSM-6MV3-EE1S-61DD-JWH6",
+      "expectedError": "E_FMT_CHAR"
+    },
+    {
+      "id": "NEG-03",
+      "kind": "UNSUPPORTED_VERSION",
+      "input": "0882-0C20-A0RK-4CSM-6MV3-EE1S-60RK-4CSM-6MV3-EE1S-60PR-JKYE",
+      "expectedError": "E_VER_UNSUP"
+    },
+    {
+      "id": "NEG-04",
+      "kind": "INVALID_TIMESTAMP",
+      "keyRef": "KEY_A1",
+      "unixSec": -1,
+      "expectedError": "E_TIME_NEG"
+    }
+  ]
+}

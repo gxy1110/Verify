@@ -1,0 +1,35 @@
+# 本地敏感签名与环境配置（严禁提交到版本库）
+android-signing.properties
+*.jks
+*.keystore
+*.p12
+*.pk8
+local.properties
+
+# Gradle / Kotlin / IDE 构建缓存
+.gradle/
+.kotlin/
+**/build/
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# 离线验证方本地账本与临时导出
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.kotp
+offotp-verifier-ledger-backup.json
+public-manifest.json
+/dist/
+*.log
+*.apk
+*.zip
+*.pem
+*.pfx
+*.key
+*.env
+*.bak
+*.class
+__pycache__/
