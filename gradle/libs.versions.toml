@@ -5,12 +5,9 @@ miuix = "0.9.5-rc06"
 materialkolor = "6.1.0"
 kotlin = "2.5.0"
 agp = "9.5.3"
-composeMultiplatform = "1.10.3"
 coroutines = "1.10.2"
 bouncycastle = "1.80.2"
-sqliteJdbc = "3.49.1.0"
 zxing = "3.5.3"
-jna = "5.17.0"
 junit = "5.12.2"
 junitPlatform = "1.12.2"
 androidxActivityCompose = "1.13.0"
@@ -29,13 +26,8 @@ miuix-glass = { module = "top.yukonga.miuix.kmp:miuix-glass-android", version.re
 material-color-utilities = { module = "com.materialkolor:material-color-utilities", version.ref = "materialkolor" }
 bouncycastle = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
 coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "coroutines" }
 coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
-sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqliteJdbc" }
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
-zxing-javase = { module = "com.google.zxing:javase", version.ref = "zxing" }
-jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
-jna-platform = { module = "net.java.dev.jna:jna-platform", version.ref = "jna" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher", version.ref = "junitPlatform" }
 
@@ -56,4 +48,3 @@ android-library = { id = "com.android.library", version.ref = "agp" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 android-application = { id = "com.android.application", version.ref = "agp" }
-jetbrains-compose = { id = "org.jetbrains.compose", version.ref = "composeMultiplatform" }

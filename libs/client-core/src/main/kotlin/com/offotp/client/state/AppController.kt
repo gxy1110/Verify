@@ -273,17 +273,10 @@ class AppController(
             val first = res.imported.firstOrNull()
             val msg = when {
                 res.imported.size > 1 ->
-                    "已批量导入 ${res.imported.size} 个谷歌验证器账号" +
+                    "已导入 ${res.imported.size} 个验证条目" +
                         if (res.duplicateSkippedCount > 0) "（跳过重复 ${res.duplicateSkippedCount} 个）" else ""
-                first != null -> {
-                    val tag = when (first.kind) {
-                        TokenEntryKind.KOTP -> "KOTP"
-                        TokenEntryKind.STANDARD_TOTP -> "TOTP"
-                        TokenEntryKind.STANDARD_HOTP -> "HOTP"
-                    }
-                    "已安全导入 [$tag]「${first.label}」（短指纹 ${first.fingerprint}）"
-                }
-                else -> "未新增条目（跳过重复 ${res.duplicateSkippedCount} 个）"
+                first != null -> "已添加「${first.label}」"
+                else -> "这些条目已经存在，未重复添加"
             }
             _state.update {
                 it.copy(
@@ -293,13 +286,13 @@ class AppController(
             setBanner(msg, isError = false)
             true
         } catch (e: OffOtpException) {
-            setBanner("${e.errorCode.code}：${e.errorCode.userMessage}", isError = true)
+            setBanner(e.errorCode.userMessage, isError = true)
             false
         } catch (e: IllegalArgumentException) {
-            setBanner("导入失败：${e.message ?: "格式不符合 KOTP 或谷歌身份验证器规范"}", isError = true)
+            setBanner(e.message ?: "无法识别该内容，请检查二维码或密钥是否正确", isError = true)
             false
         } catch (_: Exception) {
-            setBanner("导入失败：输入格式不符合 KOTP 或谷歌身份验证器规范", isError = true)
+            setBanner("无法识别该内容，请检查二维码或密钥是否正确", isError = true)
             false
         }
     }
@@ -333,13 +326,13 @@ class AppController(
                     selectedKeyId = entry.keyId
                 )
             }
-            setBanner("已安全导入 [${type.name}]「${entry.label}」", isError = false)
+            setBanner("已添加「${entry.label}」", isError = false)
             true
         } catch (e: OffOtpException) {
-            setBanner("${e.errorCode.code}：${e.errorCode.userMessage}", isError = true)
+            setBanner(e.errorCode.userMessage, isError = true)
             false
         } catch (e: Exception) {
-            setBanner("导入失败：${e.message ?: "请检查标准 Base32 密钥与参数"}", isError = true)
+            setBanner("添加失败：${e.message ?: "请检查密钥格式是否正确"}", isError = true)
             false
         }
     }
@@ -348,7 +341,7 @@ class AppController(
         val next = vault.incrementHotpCounter(keyId)
         if (next != null) {
             refreshCodes()
-            setBanner("HOTP 计数已递增至 #$next", isError = false)
+            setBanner("已刷新下一组验证码", isError = false)
         }
     }
 
@@ -356,14 +349,14 @@ class AppController(
         val target = _state.value.items.firstOrNull { it.keyId == keyId }
         if (vault.deleteKey(keyId)) {
             refreshCodes()
-            setBanner("已删除密钥「${target?.label ?: keyId.take(8)}」", isError = false)
+            setBanner("已删除「${target?.label ?: keyId.take(8)}」", isError = false)
         }
     }
 
     fun renameKey(keyId: String, newLabel: String) {
         vault.renameKey(keyId, newLabel)
         refreshCodes()
-        setBanner("已更新密钥标签", isError = false)
+        setBanner("已修改名称", isError = false)
     }
 
     /** 复制动态口令或任意敏感文本：顶部横幅 3 秒自动消失（可点“好”关闭），后台 30 秒到期自动清空剪贴板 */
@@ -436,10 +429,10 @@ class AppController(
         return try {
             vault.enableOrChangeAppLock(chars)
             _state.update { it.copy(appLockEnabled = true) }
-            setBanner("已启用应用锁并使用新口令重加密本地金库", isError = false)
+            setBanner("已开启应用锁", isError = false)
             true
         } catch (e: Exception) {
-            setBanner(e.message ?: "口令设置失败", isError = true)
+            setBanner(e.message ?: "密码设置失败", isError = true)
             false
         } finally {
             CryptoUtils.wipe(chars)
@@ -449,7 +442,7 @@ class AppController(
     fun disableAppLock() {
         vault.disableAppLock()
         _state.update { it.copy(appLockEnabled = false) }
-        setBanner("已关闭应用锁（密钥仍以本地设备密钥加密保存）", isError = false)
+        setBanner("已关闭应用锁", isError = false)
     }
 
     fun exportEncryptedVault(exportPassphrase: String): ByteArray? {
@@ -469,10 +462,10 @@ class AppController(
         return try {
             val summary = vault.importEncryptedBackup(bytes, chars)
             refreshCodes()
-            setBanner("备份导入完成：新增 ${summary.importedCount} 枚，跳过重复 ${summary.duplicateSkippedCount} 枚", isError = false)
+            setBanner("导入完成：新增 ${summary.importedCount} 条，跳过重复 ${summary.duplicateSkippedCount} 条", isError = false)
             true
         } catch (e: OffOtpException) {
-            setBanner("${e.errorCode.code}：${e.errorCode.userMessage}", isError = true)
+            setBanner(e.errorCode.userMessage, isError = true)
             false
         } finally {
             CryptoUtils.wipe(chars)

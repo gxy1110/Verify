@@ -14,17 +14,14 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "kotp-system"
+rootProject.name = "verify-authenticator"
 
 include(":core")
 include(":client-core")
-include(":desktop-app")
 include(":android-app")
-include(":verifier-cli")
+include(":design-core")
+include(":design-components")
 
 project(":core").projectDir = file("libs/core")
 project(":client-core").projectDir = file("libs/client-core")
-project(":desktop-app").projectDir = file("clients/desktop-app")
 project(":android-app").projectDir = file("clients/android-app")
-project(":verifier-cli").projectDir = file("verifier/cli")
-include(":design-core", ":design-components")

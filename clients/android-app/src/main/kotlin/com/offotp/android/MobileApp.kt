@@ -1,42 +1,130 @@
 package com.offotp.android
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Pin
+import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.UploadFile
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.offotp.client.state.AppController
+import com.offotp.client.state.PairingKind
+import com.offotp.client.state.PairingRequest
 import com.offotp.client.state.TokenFilter
 import com.offotp.client.vault.TokenEntryKind
-import com.offotp.core.*
-
-import kotlinx.coroutines.*
+import com.offotp.core.KeyPayload
+import com.offotp.core.OffOtpException
+import com.offotp.core.StandardOtpAlgorithm
+import com.offotp.core.StandardOtpEngine
+import com.offotp.core.StandardOtpType
 import dev.daji.designkit.core.theme.DkTheme
 import dev.daji.designkit.core.theme.DkUiMode
-import dev.daji.designkit.ui.DkCard
+import dev.daji.designkit.core.theme.LocalDkUiMode
+import dev.daji.designkit.ui.DkArrowRow
+import dev.daji.designkit.ui.DkBottomBar
+import dev.daji.designkit.ui.DkBottomSheet
 import dev.daji.designkit.ui.DkButton
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.foundation.lazy.grid.*
-import androidx.compose.foundation.horizontalScroll
-
-enum class MobileTab { TOKENS, SETTINGS }
+import dev.daji.designkit.ui.DkButtonVariant
+import dev.daji.designkit.ui.DkCard
+import dev.daji.designkit.ui.DkChipGroup
+import dev.daji.designkit.ui.DkChromeState
+import dev.daji.designkit.ui.DkDialog
+import dev.daji.designkit.ui.DkDivider
+import dev.daji.designkit.ui.DkEmptyState
+import dev.daji.designkit.ui.DkExpandableCard
+import dev.daji.designkit.ui.DkGroupItem
+import dev.daji.designkit.ui.DkIcon
+import dev.daji.designkit.ui.DkIconButton
+import dev.daji.designkit.ui.DkIcons
+import dev.daji.designkit.ui.DkLayout
+import dev.daji.designkit.ui.DkMenu
+import dev.daji.designkit.ui.DkNavItem
+import dev.daji.designkit.ui.DkNavigationRail
+import dev.daji.designkit.ui.DkNumberField
+import dev.daji.designkit.ui.DkPasswordField
+import dev.daji.designkit.ui.DkRadius
+import dev.daji.designkit.ui.DkRow
+import dev.daji.designkit.ui.DkScreen
+import dev.daji.designkit.ui.DkSearchBar
+import dev.daji.designkit.ui.DkSection
+import dev.daji.designkit.ui.DkSegmented
+import dev.daji.designkit.ui.DkSnackbar
+import dev.daji.designkit.ui.DkSpacing
+import dev.daji.designkit.ui.DkStatusTag
+import dev.daji.designkit.ui.DkSwitchRow
+import dev.daji.designkit.ui.DkText
+import dev.daji.designkit.ui.DkTextArea
+import dev.daji.designkit.ui.DkTextField
+import dev.daji.designkit.ui.DkTextStyle
+import dev.daji.designkit.ui.DkWarningCard
+import dev.daji.designkit.ui.LocalDkBackdrop
+import dev.daji.designkit.ui.LocalDkBottomBarVisible
+import dev.daji.designkit.ui.dkColors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 
 internal fun formatMobileOtp(code: String): String = when (code.length) {
     6 -> "${code.substring(0, 3)} ${code.substring(3)}"
@@ -44,131 +132,240 @@ internal fun formatMobileOtp(code: String): String = when (code.length) {
     else -> code
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+private enum class BackupSheetMode { EXPORT, IMPORT }
+
 @Composable
 fun MobileApp(
     controller: AppController,
-    pendingScannedQr: String?,
-    onConsumeScannedQr: () -> Unit,
+    pendingPairing: PairingRequest?,
+    pendingRawScan: String?,
+    onConsumePairing: () -> Unit,
+    onConsumeRawScan: () -> Unit,
     onLaunchOfflineQrScan: () -> Unit,
     onExportBackupBytes: (ByteArray) -> Unit,
-    onRequestImportBackupFile: (String) -> Unit
+    onRequestImportBackupFile: (String) -> Unit,
 ) {
     val state by controller.state.collectAsState()
-    var activeTab by remember { mutableStateOf(MobileTab.TOKENS) }
-    var showImportOverlay by remember { mutableStateOf(false) }
-
-    val uiScope = rememberCoroutineScope()
     val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("appearance", 0) }
-    var miuix by remember { mutableStateOf(prefs.getBoolean("miuix", false)) }
-    fun added() {
+    val uiScope = rememberCoroutineScope()
+
+    var appearance by remember { mutableStateOf(AppearancePreferences.load(context)) }
+    var showAddScreen by rememberSaveable { mutableStateOf(false) }
+    var activeTabIndex by rememberSaveable { mutableIntStateOf(0) }
+
+    val tokensListState = rememberLazyListState()
+    val settingsListState = rememberLazyListState()
+    val tokensChrome = remember { DkChromeState() }
+    val settingsChrome = remember { DkChromeState() }
+
+    val updateAppearance: (AppearanceState) -> Unit = { next ->
+        appearance = next
+        AppearancePreferences.save(context, next)
+    }
+
+    LaunchedEffect(pendingRawScan) {
+        if (!pendingRawScan.isNullOrBlank()) {
+            showAddScreen = true
+        }
+    }
+
+    val showingSecondaryRoute = pendingPairing != null || showAddScreen
+    LaunchedEffect(showingSecondaryRoute) {
+        controller.setHighSensitivityPageActive(showingSecondaryRoute)
+    }
+
+    val closeSecondary: () -> Unit = {
+        showAddScreen = false
+        onConsumePairing()
+        onConsumeRawScan()
+    }
+    BackHandler(enabled = !state.locked && showingSecondaryRoute) { closeSecondary() }
+
+    fun finishAddAndReturnHome() {
         controller.setTokenFilter(TokenFilter.ALL)
         controller.setSearchQuery("")
-        onConsumeScannedQr()
-        activeTab = MobileTab.TOKENS
-        showImportOverlay = false
+        showAddScreen = false
+        activeTabIndex = 0
+        onConsumePairing()
+        onConsumeRawScan()
     }
-    LaunchedEffect(pendingScannedQr) {
-        if (!pendingScannedQr.isNullOrBlank()) showImportOverlay = true
-    }
-    fun back() { showImportOverlay = false; onConsumeScannedQr() }
-    BackHandler(enabled = showImportOverlay) { back() }
-    LaunchedEffect(showImportOverlay) { controller.setHighSensitivityPageActive(showImportOverlay) }
-    DkTheme(uiMode = if (miuix) DkUiMode.Miuix else DkUiMode.Material) {
-        Surface(Modifier.fillMaxSize()) {
-            if (state.locked) {
-                MobileLockScreen(state.bannerMessage, controller::dismissBanner) { val pass = it; uiScope.launch(Dispatchers.IO) { controller.unlock(pass) } }
-                return@Surface
-            }
-            BoxWithConstraints(Modifier.fillMaxSize()) {
-                val wide = maxWidth >= 600.dp
-                val showNav = !showImportOverlay
-                val tabs = listOf("动态口令" to Icons.Default.Pin, "设置" to Icons.Default.Settings)
-                Scaffold(
-                    topBar = { TopAppBar(
-                        navigationIcon = {
-                            if (!showNav) IconButton({ back() }) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, "取消添加")
-                            }
-                        },
-                        title = {
-                            Column {
-                                Text(if (!showNav) "添加条目" else if (activeTab == MobileTab.TOKENS) "Verify" else "设置",
-                                    fontWeight = FontWeight.Bold)
-                                Text(if (showNav) "离线验证器  ·  本机时间" else "请与来源设备核对编号",
-                                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                            }
-                        },
-                        actions = {
-                            if (showNav && state.appLockEnabled) IconButton(controller::lockVault) { Icon(Icons.Default.Lock, "立即锁定") }
-                            if (showNav && activeTab == MobileTab.TOKENS) IconButton({ showImportOverlay = true }) {
-                                Icon(Icons.Default.Add, "添加条目")
-                            }
-                        })
-                    },
-                    bottomBar = {
-                        if (!wide && showNav) NavigationBar {
-                            tabs.forEachIndexed { i, tab ->
-                                NavigationBarItem(activeTab.ordinal == i, { activeTab = MobileTab.values()[i] },
-                                    icon = { Icon(tab.second, null) }, label = { Text(tab.first) })
-                            }
-                        }
-                    }
-                ) { inset ->
-                    Row(Modifier.padding(inset).imePadding()) {
-                        if (wide && showNav) NavigationRail {
-                            tabs.forEachIndexed { i, tab ->
-                                NavigationRailItem(activeTab.ordinal == i, { activeTab = MobileTab.values()[i] },
-                                    icon = { Icon(tab.second, null) }, label = { Text(tab.first) })
-                            }
-                        }
-                        Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
-                          Column(Modifier.widthIn(max = if (showNav && activeTab == MobileTab.TOKENS) 1180.dp else 660.dp).fillMaxSize()) {
-                            val message = state.bannerMessage ?: if (state.clockWarning) "设备时间异常，请校正本机时钟后再使用动态口令。" else state.clipboardNotice?.let { "已复制口令，将尝试在 30 秒后清除" }
-                            if (message != null) Surface(color = if (state.bannerIsError) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer) {
-                                Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(message, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                                    TextButton({ controller.dismissBanner(); controller.dismissClipboardNotice() }) { Text("知道了") }
-                                }
-                            }
 
-                        if (showImportOverlay) {
-                            MobileImportOverlay(
-                                pendingScannedQr = pendingScannedQr,
-                                onConsumeScannedQr = onConsumeScannedQr,
-                                onLaunchOfflineQrScan = onLaunchOfflineQrScan,
-                                onImportSmart = { raw, label ->
-                                    if (controller.importKey(raw, label)) {
-                                        added()
-                                    }
-                                },
-                                onImportStandardManual = { type, secret, issuer, account, alg, digits, period, counter ->
-                                    if (controller.importStandardManual(type, secret, issuer, account, alg, digits, period, counter)) {
-                                        added()
-                                    }
-                                }
-                            )
-                        } else {
-                            when (activeTab) {
-                                MobileTab.TOKENS -> MobileTokensTab(
-                                    state = state,
-                                    onSearch = { controller.setSearchQuery(it) },
-                                    onFilterChange = { controller.setTokenFilter(it) },
-                                    onCopy = { controller.copyOtpCode(it) },
-                                    onIncrementHotp = { controller.incrementHotp(it) },
-                                    onDelete = { controller.deleteKey(it) },
-                                    onOpenImport = { showImportOverlay = true }
-                                )
-                                MobileTab.SETTINGS -> MobileSettingsTab(state, controller, onExportBackupBytes, onRequestImportBackupFile, miuix) {
-                                    miuix = it
-                                    prefs.edit().putBoolean("miuix", it).apply()
-                                }
-                            }
-                        }
-                       }
-                      }
+    DkTheme(uiMode = appearance.uiMode, config = appearance.toThemeConfig()) {
+        if (state.locked) {
+            LockScreen(
+                banner = state.bannerMessage,
+                onDismissBanner = controller::dismissBanner,
+                onUnlock = { pass ->
+                    withContext(Dispatchers.IO) { controller.unlock(pass) }
+                },
+            )
+            return@DkTheme
+        }
+
+        if (pendingPairing != null) {
+            ConfirmPairingScreen(
+                request = pendingPairing,
+                bannerMessage = state.bannerMessage,
+                onDismissBanner = controller::dismissBanner,
+                onConfirm = { customLabel ->
+                    val labelOverride = if (pendingPairing.kind == PairingKind.MIGRATION) null
+                    else customLabel.trim().ifBlank { null }
+                    if (controller.importKey(pendingPairing.uri, labelOverride)) {
+                        finishAddAndReturnHome()
                     }
+                },
+                onBack = closeSecondary,
+            )
+            return@DkTheme
+        }
+
+        if (showAddScreen) {
+            AddTokenScreen(
+                initialRawInput = pendingRawScan,
+                onConsumeInitialRaw = onConsumeRawScan,
+                bannerMessage = state.bannerMessage,
+                onDismissBanner = controller::dismissBanner,
+                onLaunchScan = onLaunchOfflineQrScan,
+                onImportSmart = { raw, label ->
+                    if (controller.importKey(raw, label)) {
+                        finishAddAndReturnHome()
+                    }
+                },
+                onImportManual = { type, secret, name, alg, digits, period, counter ->
+                    if (controller.importStandardManual(type, secret, name, "", alg, digits, period, counter)) {
+                        finishAddAndReturnHome()
+                    }
+                },
+                onBack = closeSecondary,
+            )
+            return@DkTheme
+        }
+
+        val windowWidthDp = with(LocalDensity.current) {
+            LocalWindowInfo.current.containerSize.width.toDp()
+        }
+        val wide = windowWidthDp >= DkLayout.railBreakpoint
+        val navItems = remember {
+            listOf(
+                DkNavItem("口令", Icons.Default.Pin),
+                DkNavItem("设置", DkIcons.settings),
+            )
+        }
+
+        if (wide) {
+            Row(Modifier.fillMaxSize().background(dkColors().background)) {
+                DkNavigationRail(
+                    items = navItems,
+                    selectedIndex = activeTabIndex,
+                    onSelect = { activeTabIndex = it },
+                )
+                Box(Modifier.weight(1f).fillMaxSize()) {
+                    if (activeTabIndex == 0) {
+                        TokensScreen(
+                            state = state,
+                            listState = tokensListState,
+                            chromeState = null,
+                            onSearch = controller::setSearchQuery,
+                            onCopy = controller::copyOtpCode,
+                            onIncrementHotp = controller::incrementHotp,
+                            onRename = controller::renameKey,
+                            onDelete = controller::deleteKey,
+                            onLock = controller::lockVault,
+                            onDismissNotice = {
+                                controller.dismissBanner()
+                                controller.dismissClipboardNotice()
+                            },
+                            onOpenAdd = { showAddScreen = true },
+                            onLaunchScan = onLaunchOfflineQrScan,
+                        )
+                    } else {
+                        SettingsScreen(
+                            state = state,
+                            appearance = appearance,
+                            onAppearanceChange = updateAppearance,
+                            controller = controller,
+                            listState = settingsListState,
+                            chromeState = null,
+                            onExportBackupBytes = onExportBackupBytes,
+                            onRequestImportBackupFile = onRequestImportBackupFile,
+                        )
+                    }
+                }
+            }
+        } else {
+            val pagerState = rememberPagerState(initialPage = activeTabIndex) { navItems.size }
+            LaunchedEffect(pagerState.settledPage) {
+                activeTabIndex = pagerState.settledPage
+                tokensChrome.bottomBarVisible = true
+                settingsChrome.bottomBarVisible = true
+            }
+
+            val backdrop = if (appearance.glassBottomBar && isRuntimeShaderSupported()) {
+                rememberLayerBackdrop()
+            } else {
+                null
+            }
+            val activeChrome = if (pagerState.currentPage == 0) tokensChrome else settingsChrome
+
+            Box(Modifier.fillMaxSize().background(dkColors().background)) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
+                ) {
+                    HorizontalPager(
+                        state = pagerState,
+                        modifier = Modifier.fillMaxSize(),
+                    ) { page ->
+                        when (page) {
+                            0 -> TokensScreen(
+                                state = state,
+                                listState = tokensListState,
+                                chromeState = tokensChrome,
+                                onSearch = controller::setSearchQuery,
+                                onCopy = controller::copyOtpCode,
+                                onIncrementHotp = controller::incrementHotp,
+                                onRename = controller::renameKey,
+                                onDelete = controller::deleteKey,
+                                onLock = controller::lockVault,
+                                onDismissNotice = {
+                                    controller.dismissBanner()
+                                    controller.dismissClipboardNotice()
+                                },
+                                onOpenAdd = { showAddScreen = true },
+                                onLaunchScan = onLaunchOfflineQrScan,
+                            )
+
+                            else -> SettingsScreen(
+                                state = state,
+                                appearance = appearance,
+                                onAppearanceChange = updateAppearance,
+                                controller = controller,
+                                listState = settingsListState,
+                                chromeState = settingsChrome,
+                                onExportBackupBytes = onExportBackupBytes,
+                                onRequestImportBackupFile = onRequestImportBackupFile,
+                            )
+                        }
+                    }
+                }
+
+                val pageOffset = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
+                    .coerceIn(0f, navItems.lastIndex.toFloat())
+                CompositionLocalProvider(
+                    LocalDkBottomBarVisible provides (activeChrome.bottomBarVisible && !WindowInsets.isImeVisible),
+                    LocalDkBackdrop provides backdrop,
+                ) {
+                    DkBottomBar(
+                        items = navItems,
+                        selectedIndex = pagerState.currentPage,
+                        onSelect = { idx ->
+                            uiScope.launch { pagerState.animateScrollToPage(idx) }
+                        },
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                        glass = appearance.glassBottomBar,
+                        pageOffset = pageOffset,
+                    )
                 }
             }
         }
@@ -176,543 +373,1032 @@ fun MobileApp(
 }
 
 @Composable
-private fun MobileTokensTab(
+private fun TokensScreen(
     state: AppController.ClientUiState,
+    listState: LazyListState,
+    chromeState: DkChromeState?,
     onSearch: (String) -> Unit,
-    onFilterChange: (TokenFilter) -> Unit,
     onCopy: (AppController.LiveOtpItem) -> Unit,
     onIncrementHotp: (String) -> Unit,
+    onRename: (String, String) -> Unit,
     onDelete: (String) -> Unit,
-    onOpenImport: () -> Unit
+    onLock: () -> Unit,
+    onDismissNotice: () -> Unit,
+    onOpenAdd: () -> Unit,
+    onLaunchScan: () -> Unit,
 ) {
-    var pendingDelete by remember { mutableStateOf<AppController.LiveOtpItem?>(null) }
+    val colors = dkColors()
+    var renameTarget by remember { mutableStateOf<AppController.LiveOtpItem?>(null) }
+    var deleteTarget by remember { mutableStateOf<AppController.LiveOtpItem?>(null) }
+    var checkCodeTarget by remember { mutableStateOf<AppController.LiveOtpItem?>(null) }
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        // 算法分类筛选（明确区分 KOTP 与标准谷歌验证器）
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(
-                TokenFilter.ALL to "全部 (${state.items.size})",
-                TokenFilter.KOTP_ONLY to "KOTP",
-                TokenFilter.STANDARD_ONLY to "标准验证器"
-            ).forEach { (filter, title) ->
-                FilterChip(
-                    selected = state.tokenFilter == filter,
-                    onClick = { onFilterChange(filter) },
-                    label = { Text(title, fontSize = 12.sp) }
+    val notice = state.bannerMessage ?: state.clipboardNotice?.let {
+        "已复制验证码，将在 ${it.remainingClearSec} 秒后自动清空剪贴板"
+    }
+
+    DkScreen(
+        title = "Verify",
+        listState = listState,
+        chromeState = chromeState,
+        actions = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (state.appLockEnabled) {
+                    DkIconButton(
+                        imageVector = Icons.Default.Lock,
+                        contentDescription = "锁定应用",
+                        onClick = onLock,
+                        tint = colors.onBackground,
+                    )
+                }
+                DkIconButton(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = "添加条目",
+                    onClick = onOpenAdd,
+                    tint = colors.primary,
                 )
             }
-        }
-
-        if (state.items.size > 2 || state.searchQuery.isNotEmpty()) {
-            OutlinedTextField(
-                value = state.searchQuery,
-                onValueChange = onSearch,
-                placeholder = { Text("搜索标签、发行方或短指纹...") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-
-        if (state.filteredItems.isEmpty()) {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Icon(Icons.Default.VpnKey, contentDescription = null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(10.dp))
-                Text(if (state.items.isEmpty()) "添加第一个验证条目" else "没有匹配的条目", style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(6.dp))
-                Text("可在 GridLens 选择本机添加，或扫描配对二维码", style = MaterialTheme.typography.bodySmall)
-                Spacer(Modifier.height(16.dp))
-                DkButton("扫码或输入密钥", onOpenImport)
+        },
+        lazyContent = {
+            if (state.clockWarning) {
+                item(key = "clock-warning") {
+                    DkWarningCard(
+                        message = "本机时间可能不准确，请先校准系统日期和时间，否则验证码会校验失败。",
+                        modifier = Modifier.padding(bottom = DkSpacing.md),
+                    )
+                }
             }
-        } else {
-            LazyVerticalGrid(GridCells.Adaptive(328.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
-                items(state.filteredItems, key = { it.keyId }) { item ->
-                    val isHotp = item.kind == TokenEntryKind.STANDARD_HOTP
-                    val badgeText = when (item.kind) {
-                        TokenEntryKind.KOTP -> "KOTP 离线"
-                        TokenEntryKind.STANDARD_TOTP -> "TOTP · ${item.algorithm.uriName}"
-                        TokenEntryKind.STANDARD_HOTP -> "HOTP #${item.counter}"
-                    }
-                    // 取消整卡 clickable：严格仅点击右侧显式“复制”按钮才触发复制，且不再提供原始密钥详情查看
-                    DkCard(Modifier.fillMaxWidth()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+
+            if (notice != null) {
+                item(key = "notice") {
+                    DkSnackbar(
+                        message = notice,
+                        onDismiss = onDismissNotice,
+                        modifier = Modifier.padding(bottom = DkSpacing.md),
+                    )
+                }
+            }
+
+            if (state.items.size > 2 || state.searchQuery.isNotEmpty()) {
+                item(key = "search") {
+                    DkSearchBar(
+                        value = state.searchQuery,
+                        onValueChange = { next ->
+                            onSearch(next)
+                            listState.requestScrollToItem(0)
+                        },
+                        placeholder = "搜索名称或账号",
+                        clearContentDescription = "清除搜索",
+                        modifier = Modifier.padding(bottom = DkSpacing.md),
+                    )
+                }
+            }
+
+            if (state.filteredItems.isEmpty()) {
+                item(key = "empty") {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        if (state.items.isEmpty()) {
+                            DkEmptyState(
+                                title = "还没有验证码",
+                                description = "扫描配对二维码或手动输入密钥即可离线生成动态口令",
+                                icon = Icons.Default.Key,
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(DkSpacing.sm, Alignment.CenterHorizontally),
+                                verticalArrangement = Arrangement.spacedBy(DkSpacing.sm),
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(item.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(
-                                        text = "[$badgeText] 指纹 ${item.fingerprint}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        fontFamily = FontFamily.Monospace,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Surface(
-                                    shape = RoundedCornerShape(99.dp),
-                                    color = if (!isHotp && item.remainingSeconds <= 5) MaterialTheme.colorScheme.error.copy(alpha = 0.14f)
-                                    else MaterialTheme.colorScheme.surfaceVariant
-                                ) {
-                                    Text(
-                                        text = if (isHotp) "#${item.counter}" else "${item.remainingSeconds}s",
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                        fontFamily = FontFamily.Monospace,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (!isHotp && item.remainingSeconds <= 5) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                            }
-
-                            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(
-                                    text = formatMobileOtp(item.code),
-                                    fontSize = if (item.code.length > 6) 28.sp else 34.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 2.sp,
-                                    color = MaterialTheme.colorScheme.primary
+                                DkButton(
+                                    text = "扫码添加",
+                                    onClick = onLaunchScan,
+                                    leadingIcon = Icons.Default.QrCodeScanner,
                                 )
-                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    if (isHotp) {
-                                        IconButton(onClick = { onIncrementHotp(item.keyId) }, modifier = Modifier.size(48.dp)) {
-                                            Icon(Icons.Default.Refresh, contentDescription = "生成下一码")
-                                        }
-                                    }
-                                    IconButton(onClick = { onCopy(item) }, modifier = Modifier.size(48.dp)) {
-                                        Icon(Icons.Default.ContentCopy, contentDescription = "复制口令")
-                                    }
-                                    IconButton(onClick = { pendingDelete = item }, modifier = Modifier.size(48.dp)) {
-                                        Icon(Icons.Default.DeleteOutline, contentDescription = "删除", tint = MaterialTheme.colorScheme.error)
-                                    }
-                                }
-                            }
-
-                            if (!isHotp) {
-                                LinearProgressIndicator(
-                                    progress = { item.progress },
-                                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)),
-                                    color = if (item.remainingSeconds <= 5) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary
+                                DkButton(
+                                    text = "粘贴或手动输入",
+                                    onClick = onOpenAdd,
+                                    variant = DkButtonVariant.Tonal,
                                 )
                             }
+                        } else {
+                            DkEmptyState(
+                                title = "没有匹配的条目",
+                                description = "试试其他关键词，或清空搜索框查看全部条目",
+                                icon = DkIcons.search,
+                            )
                         }
                     }
                 }
+            } else {
+                items(state.filteredItems, key = { it.keyId }) { item ->
+                    TokenCard(
+                        item = item,
+                        onCopy = { onCopy(item) },
+                        onIncrementHotp = { onIncrementHotp(item.keyId) },
+                        onRename = { renameTarget = item },
+                        onShowCheckCode = { checkCodeTarget = item },
+                        onDelete = { deleteTarget = item },
+                        modifier = Modifier.padding(bottom = DkSpacing.md),
+                    )
+                }
+            }
+        },
+    )
+
+    // 重命名弹层
+    renameTarget?.let { target ->
+        var draft by remember(target.keyId) { mutableStateOf(target.label) }
+        DkBottomSheet(
+            visible = true,
+            onDismiss = { renameTarget = null },
+            title = "重命名条目",
+        ) {
+            DkTextField(
+                value = draft,
+                onValueChange = { draft = it },
+                placeholder = "输入新名称",
+            )
+            Spacer(Modifier.height(DkSpacing.lg))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(DkSpacing.sm, Alignment.End),
+            ) {
+                DkButton("取消", { renameTarget = null }, variant = DkButtonVariant.Text)
+                DkButton(
+                    text = "保存",
+                    enabled = draft.isNotBlank(),
+                    onClick = {
+                        onRename(target.keyId, draft.trim())
+                        renameTarget = null
+                    },
+                )
             }
         }
     }
 
-    pendingDelete?.let { target ->
-        AlertDialog(
-            onDismissRequest = { pendingDelete = null },
-            title = { Text("删除「${target.label}」？") },
-            text = { Text("短指纹：${target.fingerprint}。删除后如无离线备份将无法恢复。") },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onDelete(target.keyId)
-                        pendingDelete = null
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                ) { Text("确认删除") }
+    // 核对码说明弹窗（按需查看，不在首页卡片刷屏）
+    checkCodeTarget?.let { target ->
+        DkDialog(
+            visible = true,
+            title = target.label,
+            message = "核对码：${target.fingerprint}\n\n用于与来源应用或网页核对条目是否一致，不包含密钥内容。",
+            confirmLabel = "知道了",
+            onConfirm = { checkCodeTarget = null },
+            onDismiss = { checkCodeTarget = null },
+        )
+    }
+
+    // 删除确认弹窗
+    deleteTarget?.let { target ->
+        DkDialog(
+            visible = true,
+            title = "删除「${target.label}」？",
+            message = "删除后无法在本机恢复，请确保已在原服务关闭二次验证或保留了加密备份。",
+            confirmLabel = "确认删除",
+            dismissLabel = "取消",
+            onConfirm = {
+                onDelete(target.keyId)
+                deleteTarget = null
             },
-            dismissButton = { OutlinedButton(onClick = { pendingDelete = null }) { Text("取消") } }
+            onDismiss = { deleteTarget = null },
         )
     }
 }
 
 @Composable
-private fun MobileImportOverlay(
-    pendingScannedQr: String?,
-    onConsumeScannedQr: () -> Unit,
-    onLaunchOfflineQrScan: () -> Unit,
-    onImportSmart: (String, String?) -> Unit,
-    onImportStandardManual: (StandardOtpType, String, String, String, StandardOtpAlgorithm, Int, Int, Long) -> Unit
+private fun TokenCard(
+    item: AppController.LiveOtpItem,
+    onCopy: () -> Unit,
+    onIncrementHotp: () -> Unit,
+    onRename: () -> Unit,
+    onShowCheckCode: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    var mode by remember { mutableStateOf(0) }
-    var keyInput by remember { mutableStateOf("") }
-    var labelInput by remember { mutableStateOf("") }
+    val colors = dkColors()
+    val isHotp = item.kind == TokenEntryKind.STANDARD_HOTP
+    val urgent = !isHotp && item.remainingSeconds <= 5
+    var menuExpanded by remember(item.keyId) { mutableStateOf(false) }
 
-    var stdType by remember { mutableStateOf(StandardOtpType.TOTP) }
-    var stdIssuer by remember { mutableStateOf("") }
-    var stdAccount by remember { mutableStateOf("") }
-    var stdSecret by remember { mutableStateOf("") }
-    var stdAlg by remember { mutableStateOf(StandardOtpAlgorithm.SHA1) }
-    var stdDigits by remember { mutableStateOf(6) }
-    var stdPeriodOrCounter by remember { mutableStateOf("30") }
-
-    val request = remember(pendingScannedQr) {
-        pendingScannedQr?.let { com.offotp.client.state.GridLensRequest.parse(it) }
+    val subtitle = remember(item.label, item.accountName, item.kind) {
+        when {
+            item.accountName.isNotBlank() && !item.label.contains(item.accountName, ignoreCase = true) ->
+                item.accountName
+            isHotp -> "按次刷新"
+            else -> null
+        }
     }
-    if (request != null) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            DkCard(Modifier.fillMaxWidth()) {
-                Text(request.label, style = MaterialTheme.typography.titleLarge)
-                Spacer(Modifier.height(16.dp))
-                Text("核对编号", style = MaterialTheme.typography.labelLarge)
-                Text(request.fingerprint, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+
+    // 不对整张卡片设 clickable，确保只有点击显式复制按钮才写入剪贴板
+    DkCard(modifier = modifier) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(DkSpacing.sm),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                DkText(
+                    text = item.label,
+                    style = DkTextStyle.Subtitle,
+                    color = colors.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (subtitle != null) {
+                    DkText(
+                        text = subtitle,
+                        style = DkTextStyle.Caption,
+                        color = colors.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
-            Text("确认编号与 GridLens 相同。添加后，返回 GridLens 输入此条目的 6 位动态口令。")
-            DkButton("确认添加", { onImportSmart(request.uri, null) }, Modifier.fillMaxWidth())
+
+            if (!isHotp) {
+                DkStatusTag(
+                    text = "${item.remainingSeconds}s",
+                    color = if (urgent) colors.error else colors.primary,
+                )
+            }
+
+            Box {
+                DkIconButton(
+                    imageVector = Icons.Default.MoreVert,
+                    contentDescription = "更多操作",
+                    onClick = { menuExpanded = true },
+                    tint = colors.onSurfaceVariant,
+                )
+                DkMenu(
+                    expanded = menuExpanded,
+                    onDismiss = { menuExpanded = false },
+                    modifier = Modifier.widthIn(min = 172.dp),
+                ) {
+                    DkRow(
+                        title = "重命名",
+                        leadingIcon = Icons.Default.Edit,
+                        showArrow = false,
+                        onClick = {
+                            menuExpanded = false
+                            onRename()
+                        },
+                    )
+                    DkDivider()
+                    DkRow(
+                        title = "查看核对码",
+                        leadingIcon = Icons.Default.Info,
+                        showArrow = false,
+                        onClick = {
+                            menuExpanded = false
+                            onShowCheckCode()
+                        },
+                    )
+                    DkDivider()
+                    DkRow(
+                        title = "删除",
+                        leadingIcon = Icons.Default.DeleteOutline,
+                        showArrow = false,
+                        onClick = {
+                            menuExpanded = false
+                            onDelete()
+                        },
+                    )
+                }
+            }
         }
-        return
+
+        Spacer(Modifier.height(DkSpacing.md))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            DkText(
+                text = formatMobileOtp(item.code),
+                style = DkTextStyle.Headline,
+                fontSize = if (item.code.length > 6) 28.sp else 34.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Monospace,
+                color = if (urgent) colors.error else colors.primary,
+                maxLines = 1,
+                modifier = Modifier.weight(1f),
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isHotp) {
+                    DkIconButton(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = "刷新下一组验证码",
+                        onClick = onIncrementHotp,
+                        tint = colors.onSurfaceVariant,
+                    )
+                }
+                DkIconButton(
+                    imageVector = Icons.Default.ContentCopy,
+                    contentDescription = "复制验证码",
+                    onClick = onCopy,
+                    tint = colors.primary,
+                )
+            }
+        }
+
+        if (!isHotp) {
+            Spacer(Modifier.height(DkSpacing.md))
+            LinearProgressIndicator(
+                progress = { item.progress.coerceIn(0f, 1f) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(CircleShape),
+                color = if (urgent) colors.error else colors.primary,
+                trackColor = colors.surfaceContainerHigh,
+            )
+        }
     }
-    LaunchedEffect(pendingScannedQr) {
-        if (!pendingScannedQr.isNullOrBlank()) {
-            mode = 0
-            keyInput = pendingScannedQr
-            onConsumeScannedQr()
+}
+
+@Composable
+private fun ConfirmPairingScreen(
+    request: PairingRequest,
+    bannerMessage: String?,
+    onDismissBanner: () -> Unit,
+    onConfirm: (String) -> Unit,
+    onBack: () -> Unit,
+) {
+    val colors = dkColors()
+    var labelDraft by remember(request.uri) { mutableStateOf(request.label) }
+    val isMigration = request.kind == PairingKind.MIGRATION
+
+    DkScreen(
+        title = "确认添加",
+        onBack = onBack,
+        backContentDescription = "取消",
+    ) {
+        if (bannerMessage != null) {
+            DkSnackbar(
+                message = bannerMessage,
+                onDismiss = onDismissBanner,
+                modifier = Modifier.padding(bottom = DkSpacing.md),
+            )
+        }
+
+        DkCard(containerColor = colors.primaryContainer) {
+            if (!request.sourceHint.isNullOrBlank()) {
+                DkText(
+                    text = request.sourceHint,
+                    style = DkTextStyle.Label,
+                    color = colors.onPrimaryContainer,
+                )
+                Spacer(Modifier.height(DkSpacing.xs))
+            }
+            DkText(
+                text = request.label,
+                style = DkTextStyle.Title,
+                color = colors.onPrimaryContainer,
+            )
+            Spacer(Modifier.height(DkSpacing.lg))
+            DkText(
+                text = if (isMigration) "共 ${request.accountCount} 个条目 · 首个核对码" else "核对码",
+                style = DkTextStyle.Caption,
+                color = colors.onPrimaryContainer,
+            )
+            Spacer(Modifier.height(DkSpacing.xs))
+            DkText(
+                text = request.checkCode,
+                style = DkTextStyle.Headline,
+                fontSize = 28.sp,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold,
+                color = colors.onPrimaryContainer,
+            )
+        }
+
+        Spacer(Modifier.height(DkSpacing.lg))
+
+        if (!isMigration) {
+            DkText("条目名称", style = DkTextStyle.Label)
+            Spacer(Modifier.height(DkSpacing.sm))
+            DkTextField(
+                value = labelDraft,
+                onValueChange = { labelDraft = it },
+                placeholder = "为此验证条目命名",
+            )
+            Spacer(Modifier.height(DkSpacing.lg))
+        }
+
+        DkText(
+            text = "请核对来源页面或应用显示的名称与核对码一致。添加后，返回原页面输入 Verify 生成的动态验证码即可完成绑定。",
+            style = DkTextStyle.Body,
+            color = colors.onSurfaceVariant,
+        )
+
+        Spacer(Modifier.height(DkSpacing.xxl))
+
+        DkButton(
+            text = if (isMigration) "确认导入 ${request.accountCount} 个条目" else "确认添加",
+            onClick = { onConfirm(labelDraft) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(DkSpacing.sm))
+        DkButton(
+            text = "取消",
+            onClick = onBack,
+            variant = DkButtonVariant.Text,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun AddTokenScreen(
+    initialRawInput: String?,
+    onConsumeInitialRaw: () -> Unit,
+    bannerMessage: String?,
+    onDismissBanner: () -> Unit,
+    onLaunchScan: () -> Unit,
+    onImportSmart: (String, String?) -> Unit,
+    onImportManual: (StandardOtpType, String, String, StandardOtpAlgorithm, Int, Int, Long) -> Unit,
+    onBack: () -> Unit,
+) {
+    val colors = dkColors()
+    var modeIndex by rememberSaveable { mutableIntStateOf(0) }
+
+    // 粘贴 / 智能识别
+    var rawInput by rememberSaveable { mutableStateOf("") }
+    var smartLabel by rememberSaveable { mutableStateOf("") }
+
+    // 手动输入（核心两项 + 折叠高级选项）
+    var manualName by rememberSaveable { mutableStateOf("") }
+    var manualSecret by rememberSaveable { mutableStateOf("") }
+    var showAdvanced by rememberSaveable { mutableStateOf(false) }
+    var stdType by remember { mutableStateOf(StandardOtpType.TOTP) }
+    var stdAlg by remember { mutableStateOf(StandardOtpAlgorithm.SHA1) }
+    var stdDigits by rememberSaveable { mutableIntStateOf(6) }
+    var stdPeriodOrCounter by rememberSaveable { mutableStateOf("30") }
+
+    LaunchedEffect(initialRawInput) {
+        if (!initialRawInput.isNullOrBlank()) {
+            modeIndex = 0
+            rawInput = initialRawInput
+            onConsumeInitialRaw()
         }
     }
 
-    val preview = remember(keyInput) {
-        val trimmed = keyInput.trim()
+    val preview = remember(rawInput) {
+        val trimmed = rawInput.trim()
         if (trimmed.isEmpty()) null
         else try {
             when {
                 trimmed.startsWith("otpauth-migration://", ignoreCase = true) -> {
                     val list = StandardOtpEngine.parseMigrationUri(trimmed)
-                    Triple(true, "谷歌批量迁移码通过 · 含 ${list.size} 个标准账号", null)
+                    Triple(true, "已识别批量迁移内容（共 ${list.size} 项）", null)
                 }
                 trimmed.startsWith("otpauth://", ignoreCase = true) -> {
                     val acc = StandardOtpEngine.parseOtpAuthUri(trimmed)
-                    val (_, fp) = acc.computeIdentity()
-                    Triple(true, "标准 ${acc.type.name} 通过 · ${acc.algorithm.uriName}/${acc.digits}位 · 指纹 $fp", acc.displayLabel())
+                    Triple(true, "已识别验证链接：${acc.displayLabel()}", acc.displayLabel())
                 }
                 else -> {
-                    val p = KeyPayload.parseInputOrUri(trimmed)
-                    val fp = p.payload.fingerprint
-                    val sug = p.suggestedLabel
-                    p.payload.close()
-                    Triple(true, "KOTP 离线密钥通过 · 短指纹 $fp", sug)
+                    val parsed = KeyPayload.parseInputOrUri(trimmed)
+                    val fp = parsed.payload.fingerprint
+                    val sug = parsed.suggestedLabel
+                    parsed.payload.close()
+                    Triple(true, "已识别离线密钥（核对码 $fp）", sug)
                 }
             }
         } catch (e: OffOtpException) {
-            Triple(false, "${e.errorCode.code}：${e.errorCode.userMessage}", null)
+            Triple(false, e.errorCode.userMessage, null)
         } catch (e: Exception) {
-            Triple(false, e.message ?: "格式无效，请检查 KOTP 密钥或 otpauth:// 载荷", null)
+            Triple(false, "格式无法识别，请检查粘贴内容是否完整", null)
         }
     }
 
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+    DkScreen(
+        title = "添加条目",
+        onBack = onBack,
+        backContentDescription = "返回",
     ) {
-        Button(
-            onClick = onLaunchOfflineQrScan,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
-        ) {
-            Icon(Icons.Default.QrCodeScanner, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            Text("离线扫码导入（KOTP / 谷歌验证器 / 迁移码）")
+        if (bannerMessage != null) {
+            DkSnackbar(
+                message = bannerMessage,
+                onDismiss = onDismissBanner,
+                modifier = Modifier.padding(bottom = DkSpacing.md),
+            )
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = mode == 0, onClick = { mode = 0 }, label = { Text("智能识别 / 粘贴") })
-            FilterChip(selected = mode == 1, onClick = { mode = 1 }, label = { Text("手工标准 TOTP/HOTP") })
-        }
+        DkButton(
+            text = "扫描二维码",
+            onClick = onLaunchScan,
+            leadingIcon = Icons.Default.QrCodeScanner,
+            modifier = Modifier.fillMaxWidth(),
+        )
 
-        if (mode == 0) {
-            Text(
-                "自动识别 KOTP（48 位密钥 / kotp://v1 / offotp://v1）、标准 otpauth:// 及谷歌批量迁移二维码。导入成功后原始密钥将永久隐藏不可查看。",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+        Spacer(Modifier.height(DkSpacing.lg))
 
-            OutlinedTextField(
-                value = labelInput,
-                onValueChange = { labelInput = it },
-                label = { Text("密钥标签（可选）") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
+        DkSegmented(
+            options = listOf(0, 1),
+            selected = modeIndex,
+            onSelect = { modeIndex = it },
+            label = { if (it == 0) "粘贴导入" else "手动输入" },
+        )
 
-            OutlinedTextField(
-                value = keyInput,
-                onValueChange = { keyInput = it },
-                label = { Text("KOTP 密钥、kotp://v1、otpauth:// 或迁移 URI") },
-                minLines = 3,
-                maxLines = 5,
-                modifier = Modifier.fillMaxWidth()
-            )
+        Spacer(Modifier.height(DkSpacing.lg))
 
-            preview?.let { (ok, msg, sug) ->
-                Text(
-                    text = msg + if (sug != null && labelInput.isBlank()) "（建议标签：$sug）" else "",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace,
-                    color = if (ok) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error
+        if (modeIndex == 0) {
+            DkCard {
+                DkText(
+                    text = "粘贴配对链接、密钥或批量迁移内容，Verify 会自动识别。导入后原始密钥会加密保存并隐藏。",
+                    style = DkTextStyle.Caption,
+                    color = colors.onSurfaceVariant,
                 )
-            }
-
-            Button(
-                onClick = {
-                    onImportSmart(keyInput, labelInput.ifBlank { null })
-                    keyInput = ""
-                    labelInput = ""
-                },
-                enabled = preview?.first == true,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            ) {
-                Text("确认导入到本地加密金库")
+                Spacer(Modifier.height(DkSpacing.md))
+                DkTextField(
+                    value = smartLabel,
+                    onValueChange = { smartLabel = it },
+                    placeholder = "名称（可选，如 GitHub）",
+                )
+                Spacer(Modifier.height(DkSpacing.md))
+                DkTextArea(
+                    value = rawInput,
+                    onValueChange = { rawInput = it },
+                    placeholder = "在此粘贴配对链接或密钥",
+                )
+                preview?.let { (ok, msg, suggested) ->
+                    Spacer(Modifier.height(DkSpacing.sm))
+                    DkText(
+                        text = msg + if (suggested != null && smartLabel.isBlank()) " · 建议名称：$suggested" else "",
+                        style = DkTextStyle.Caption,
+                        color = if (ok) colors.positive else colors.error,
+                    )
+                }
+                Spacer(Modifier.height(DkSpacing.lg))
+                DkButton(
+                    text = "确认添加",
+                    enabled = preview?.first == true,
+                    onClick = {
+                        onImportSmart(rawInput, smartLabel.ifBlank { null })
+                        rawInput = ""
+                        smartLabel = ""
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         } else {
-            Text(
-                "手工录入标准谷歌身份验证器密钥（RFC 6238 TOTP / RFC 4226 HOTP），本地加密保存、导入后不可再查看原密钥。",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            OutlinedTextField(value = stdIssuer, onValueChange = { stdIssuer = it }, label = { Text("服务商（如 GitHub / Google）") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = stdAccount, onValueChange = { stdAccount = it }, label = { Text("账号名（如 alice@example.com）") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = stdSecret, onValueChange = { stdSecret = it }, label = { Text("标准 Base32 密钥（A-Z, 2-7）") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                FilterChip(selected = stdType == StandardOtpType.TOTP, onClick = { stdType = StandardOtpType.TOTP; stdPeriodOrCounter = "30" }, label = { Text("TOTP") })
-                FilterChip(selected = stdType == StandardOtpType.HOTP, onClick = { stdType = StandardOtpType.HOTP; stdPeriodOrCounter = "0" }, label = { Text("HOTP") })
-                FilterChip(selected = stdDigits == 6, onClick = { stdDigits = 6 }, label = { Text("6位") })
-                FilterChip(selected = stdDigits == 8, onClick = { stdDigits = 8 }, label = { Text("8位") })
+            DkCard {
+                DkText(
+                    text = "填写名称与服务方提供的密钥即可添加常见动态验证码。",
+                    style = DkTextStyle.Caption,
+                    color = colors.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(DkSpacing.md))
+                DkTextField(
+                    value = manualName,
+                    onValueChange = { manualName = it },
+                    placeholder = "名称（如 GitHub、邮箱）",
+                )
+                Spacer(Modifier.height(DkSpacing.md))
+                DkTextField(
+                    value = manualSecret,
+                    onValueChange = { manualSecret = it },
+                    placeholder = "密钥（字母与数字组合）",
+                )
+                Spacer(Modifier.height(DkSpacing.lg))
+                DkButton(
+                    text = "确认添加",
+                    enabled = manualSecret.isNotBlank(),
+                    onClick = {
+                        val trimmedSecret = manualSecret.trim()
+                        // 如果用户把 48 位 KOTP 密钥填到了手动页，也智能兼容
+                        val parsedKotp = runCatching { KeyPayload.parse(trimmedSecret).use { true } }.getOrDefault(false)
+                        if (parsedKotp) {
+                            onImportSmart(trimmedSecret, manualName.ifBlank { null })
+                        } else {
+                            val num = stdPeriodOrCounter.toLongOrNull()
+                                ?: if (stdType == StandardOtpType.TOTP) 30L else 0L
+                            onImportManual(
+                                stdType,
+                                trimmedSecret,
+                                manualName.trim().ifBlank { "未命名条目" },
+                                stdAlg,
+                                stdDigits,
+                                if (stdType == StandardOtpType.TOTP) num.toInt().coerceIn(5, 300) else 30,
+                                if (stdType == StandardOtpType.HOTP) num.coerceAtLeast(0L) else 0L,
+                            )
+                        }
+                        manualName = ""
+                        manualSecret = ""
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                StandardOtpAlgorithm.entries.forEach { alg ->
-                    FilterChip(selected = stdAlg == alg, onClick = { stdAlg = alg }, label = { Text(alg.uriName) })
-                }
+            Spacer(Modifier.height(DkSpacing.md))
+
+            DkExpandableCard(
+                title = "高级选项（类型、位数、算法）",
+                expanded = showAdvanced,
+                onExpandedChange = { showAdvanced = it },
+            ) {
+                DkText("验证类型", style = DkTextStyle.Caption)
+                Spacer(Modifier.height(DkSpacing.xs))
+                DkChipGroup(
+                    options = listOf(StandardOtpType.TOTP, StandardOtpType.HOTP),
+                    selected = stdType,
+                    onSelect = {
+                        stdType = it
+                        stdPeriodOrCounter = if (it == StandardOtpType.TOTP) "30" else "0"
+                    },
+                    label = { if (it == StandardOtpType.TOTP) "按时间刷新 (TOTP)" else "按次刷新 (HOTP)" },
+                )
+
+                Spacer(Modifier.height(DkSpacing.md))
+                DkText("验证码位数", style = DkTextStyle.Caption)
+                Spacer(Modifier.height(DkSpacing.xs))
+                DkChipGroup(
+                    options = listOf(6, 8),
+                    selected = stdDigits,
+                    onSelect = { stdDigits = it },
+                    label = { "${it} 位" },
+                )
+
+                Spacer(Modifier.height(DkSpacing.md))
+                DkText("摘要算法", style = DkTextStyle.Caption)
+                Spacer(Modifier.height(DkSpacing.xs))
+                DkChipGroup(
+                    options = StandardOtpAlgorithm.entries,
+                    selected = stdAlg,
+                    onSelect = { stdAlg = it },
+                    label = { it.uriName },
+                )
+
+                Spacer(Modifier.height(DkSpacing.md))
+                DkText(
+                    text = if (stdType == StandardOtpType.TOTP) "刷新周期（秒）" else "初始计数",
+                    style = DkTextStyle.Caption,
+                )
+                Spacer(Modifier.height(DkSpacing.xs))
+                DkNumberField(
+                    value = stdPeriodOrCounter,
+                    onValueChange = { stdPeriodOrCounter = it },
+                    range = if (stdType == StandardOtpType.TOTP) 5..300 else 0..999999,
+                )
             }
-
-            OutlinedTextField(
-                value = stdPeriodOrCounter,
-                onValueChange = { stdPeriodOrCounter = it.filter { ch -> ch.isDigit() } },
-                label = { Text(if (stdType == StandardOtpType.TOTP) "刷新步长（秒，默认 30）" else "初始计数（默认 0）") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Button(
-                onClick = {
-                    val num = stdPeriodOrCounter.toLongOrNull() ?: if (stdType == StandardOtpType.TOTP) 30L else 0L
-                    onImportStandardManual(
-                        stdType,
-                        stdSecret,
-                        stdIssuer,
-                        stdAccount,
-                        stdAlg,
-                        stdDigits,
-                        if (stdType == StandardOtpType.TOTP) num.toInt().coerceIn(5, 300) else 30,
-                        if (stdType == StandardOtpType.HOTP) num.coerceAtLeast(0L) else 0L
-                    )
-                    stdSecret = ""
-                    stdIssuer = ""
-                    stdAccount = ""
-                },
-                enabled = stdSecret.isNotBlank(),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            ) { Text("添加标准验证器") }
         }
     }
 }
 
 @Composable
-private fun MobileSettingsTab(
+private fun SettingsScreen(
     state: AppController.ClientUiState,
+    appearance: AppearanceState,
+    onAppearanceChange: (AppearanceState) -> Unit,
     controller: AppController,
+    listState: LazyListState,
+    chromeState: DkChromeState?,
     onExportBackupBytes: (ByteArray) -> Unit,
     onRequestImportBackupFile: (String) -> Unit,
-    miuix: Boolean,
-    changeStyle: (Boolean) -> Unit
 ) {
     val scope = rememberCoroutineScope()
-    var exporting by remember { mutableStateOf(false) }
-    var lockPass by remember { mutableStateOf("") }
-    var backupPass by remember { mutableStateOf("") }
-    var confirmDisableFlagSecure by remember { mutableStateOf(false) }
-    var selfTestText by remember { mutableStateOf<String?>(null) }
+    val isMiuix = LocalDkUiMode.current == DkUiMode.Miuix
 
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+    var confirmDisableCaptureGuard by remember { mutableStateOf(false) }
+    var showAppLockSheet by remember { mutableStateOf(false) }
+    var backupSheetMode by remember { mutableStateOf<BackupSheetMode?>(null) }
+
+    DkScreen(
+        title = "设置",
+        listState = listState,
+        chromeState = chromeState,
     ) {
-        DkCard(Modifier.fillMaxWidth()) {
-            Text("外观", style = MaterialTheme.typography.titleMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                FilterChip(!miuix, { changeStyle(false) }, label = { Text("Material 3") })
-                FilterChip(miuix, { changeStyle(true) }, label = { Text("Miuix") })
-            }
-            Text("验证码按系统时间生成。遇到验证失败，请检查双方的日期和时间。", style = MaterialTheme.typography.bodySmall)
+        if (state.bannerMessage != null) {
+            DkSnackbar(
+                message = state.bannerMessage,
+                onDismiss = controller::dismissBanner,
+                modifier = Modifier.padding(bottom = DkSpacing.sm),
+            )
         }
-        // 防截屏与应用锁卡
-        Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("防截屏与本地加密金库", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
 
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("防截屏与防录屏（FLAG_SECURE）", fontWeight = FontWeight.Medium)
-                        Text("默认开启；导入页始终强制开启不可关闭", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // 1. 外观（精简保留三项：界面风格、深浅模式、液态玻璃底栏）
+        DkSection(title = "外观") {
+            Column {
+                DkGroupItem(index = 0, count = 3) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = DkSpacing.lg, vertical = DkSpacing.md),
+                        verticalArrangement = Arrangement.spacedBy(DkSpacing.sm),
+                    ) {
+                        DkText("界面风格", style = DkTextStyle.Body)
+                        DkSegmented(
+                            options = listOf(DkUiMode.Miuix, DkUiMode.Material),
+                            selected = appearance.uiMode,
+                            onSelect = { onAppearanceChange(appearance.copy(uiMode = it)) },
+                            label = { if (it == DkUiMode.Miuix) "Miuix" else "Material 3" },
+                        )
                     }
-                    Switch(
-                        checked = state.screenCaptureProtected,
-                        onCheckedChange = { wantEnable ->
-                            if (wantEnable) controller.setUserScreenCaptureProtection(true)
-                            else confirmDisableFlagSecure = true
-                        }
+                    if (isMiuix) DkDivider(Modifier.padding(horizontal = DkSpacing.lg))
+                }
+
+                DkGroupItem(index = 1, count = 3) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = DkSpacing.lg, vertical = DkSpacing.md),
+                        verticalArrangement = Arrangement.spacedBy(DkSpacing.sm),
+                    ) {
+                        DkText("深浅模式", style = DkTextStyle.Body)
+                        DkSegmented(
+                            options = VerifyColorChoice.entries,
+                            selected = appearance.colorChoice,
+                            onSelect = { onAppearanceChange(appearance.copy(colorChoice = it)) },
+                            label = { it.label },
+                        )
+                    }
+                    if (isMiuix) DkDivider(Modifier.padding(horizontal = DkSpacing.lg))
+                }
+
+                DkGroupItem(index = 2, count = 3) {
+                    DkSwitchRow(
+                        title = "液态玻璃底栏",
+                        summary = "悬浮底栏启用实时折射效果",
+                        checked = appearance.glassBottomBar,
+                        onCheckedChange = { onAppearanceChange(appearance.copy(glassBottomBar = it)) },
                     )
                 }
+            }
+        }
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-
-                OutlinedTextField(
-                    value = lockPass,
-                    onValueChange = { lockPass = it },
-                    label = { Text(if (state.appLockEnabled) "修改应用锁口令（≥6位）" else "设置应用锁口令（≥6位）") },
-                    visualTransformation = PasswordVisualTransformation(),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    Button(
-                        onClick = {
-                            val pass = lockPass
-                            scope.launch { if (withContext(Dispatchers.IO) { controller.setAppLockPassphrase(pass) }) lockPass = "" }
+        // 2. 安全
+        DkSection(title = "安全") {
+            Column {
+                DkGroupItem(index = 0, count = 2) {
+                    DkSwitchRow(
+                        title = "防截屏保护",
+                        summary = "禁止截屏、录屏及后台预览验证码",
+                        leadingIcon = Icons.Default.Security,
+                        checked = state.screenCaptureProtected,
+                        onCheckedChange = { enable ->
+                            if (enable) controller.setUserScreenCaptureProtection(true)
+                            else confirmDisableCaptureGuard = true
                         },
-                        enabled = lockPass.length >= 6,
-                        modifier = Modifier.weight(1f).heightIn(min = 46.dp)
-                    ) { Text(if (state.appLockEnabled) "更新应用锁" else "开启应用锁") }
-                    if (state.appLockEnabled) {
-                        OutlinedButton(onClick = { controller.disableAppLock() }, modifier = Modifier.heightIn(min = 46.dp)) { Text("关闭") }
+                    )
+                    if (isMiuix) DkDivider(Modifier.padding(horizontal = DkSpacing.lg))
+                }
+
+                DkGroupItem(index = 1, count = 2) {
+                    DkArrowRow(
+                        title = "应用锁",
+                        summary = if (state.appLockEnabled) "已开启 · 离开应用自动锁定" else "未开启",
+                        leadingIcon = Icons.Default.Lock,
+                        onClick = { showAppLockSheet = true },
+                    )
+                }
+            }
+        }
+
+        // 3. 备份与恢复
+        DkSection(title = "备份与恢复") {
+            Column {
+                DkGroupItem(index = 0, count = 2) {
+                    DkArrowRow(
+                        title = "导出加密备份",
+                        summary = "保存为加密的 .kotp 文件，换机时可恢复",
+                        leadingIcon = Icons.Default.UploadFile,
+                        onClick = { backupSheetMode = BackupSheetMode.EXPORT },
+                    )
+                    if (isMiuix) DkDivider(Modifier.padding(horizontal = DkSpacing.lg))
+                }
+
+                DkGroupItem(index = 1, count = 2) {
+                    DkArrowRow(
+                        title = "导入加密备份",
+                        summary = "从 .kotp 备份文件合并已有条目",
+                        leadingIcon = Icons.Default.Download,
+                        onClick = { backupSheetMode = BackupSheetMode.IMPORT },
+                    )
+                }
+            }
+        }
+
+        // 4. 关于
+        DkSection(title = "关于") {
+            Column {
+                DkGroupItem(index = 0, count = 2) {
+                    DkRow(
+                        title = "Verify",
+                        summary = "离线动态验证码 · 无需联网",
+                        trailing = {
+                            DkText(
+                                text = "v${BuildConfig.VERSION_NAME}",
+                                style = DkTextStyle.Caption,
+                                fontFamily = FontFamily.Monospace,
+                            )
+                        },
+                    )
+                    if (isMiuix) DkDivider(Modifier.padding(horizontal = DkSpacing.lg))
+                }
+
+                DkGroupItem(index = 1, count = 2) {
+                    DkRow(
+                        title = "时间提示",
+                        summary = "验证码依据本机时间生成。若验证失败，请核对设备日期与时间。",
+                    )
+                }
+            }
+        }
+    }
+
+    // 关闭防截屏二次确认
+    DkDialog(
+        visible = confirmDisableCaptureGuard,
+        title = "关闭防截屏保护？",
+        message = "关闭后首页验证码可能被截屏、录屏或出现在后台缩略图中。添加与确认页仍会始终开启防截屏。",
+        confirmLabel = "确认关闭",
+        dismissLabel = "保持开启",
+        onConfirm = {
+            controller.setUserScreenCaptureProtection(false)
+            confirmDisableCaptureGuard = false
+        },
+        onDismiss = { confirmDisableCaptureGuard = false },
+    )
+
+    // 应用锁弹层
+    if (showAppLockSheet) {
+        var pass by remember { mutableStateOf("") }
+        var saving by remember { mutableStateOf(false) }
+        DkBottomSheet(
+            visible = true,
+            onDismiss = { if (!saving) showAppLockSheet = false },
+            title = if (state.appLockEnabled) "管理应用锁" else "开启应用锁",
+        ) {
+            DkText(
+                text = "设置 6 位及以上密码，每次重新打开 Verify 时需要验证密码。",
+                style = DkTextStyle.Caption,
+            )
+            Spacer(Modifier.height(DkSpacing.md))
+            DkPasswordField(
+                value = pass,
+                onValueChange = { pass = it },
+                label = if (state.appLockEnabled) "输入新密码（至少 6 位）" else "设置密码（至少 6 位）",
+                enabled = !saving,
+            )
+            Spacer(Modifier.height(DkSpacing.lg))
+            DkButton(
+                text = if (saving) "处理中…" else if (state.appLockEnabled) "更新密码" else "开启应用锁",
+                enabled = !saving && pass.length >= 6,
+                onClick = {
+                    val target = pass
+                    saving = true
+                    scope.launch {
+                        val ok = withContext(Dispatchers.IO) { controller.setAppLockPassphrase(target) }
+                        saving = false
+                        if (ok) showAppLockSheet = false
                     }
-                }
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-
-                OutlinedTextField(
-                    value = backupPass,
-                    onValueChange = { backupPass = it },
-                    label = { Text("动态码金库 (.kotp) 备份密码（≥6位）") },
-                    visualTransformation = PasswordVisualTransformation(),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    Button(
-                        onClick = {
-                            exporting = true
-                            val pass = backupPass
-                            scope.launch {
-                                val bytes = withContext(Dispatchers.IO) { controller.exportEncryptedVault(pass) }
-                                if (bytes != null) { onExportBackupBytes(bytes); backupPass = "" }
-                                exporting = false
-                            }
-                        },
-                        enabled = !exporting && backupPass.length >= 6,
-                        modifier = Modifier.weight(1f).heightIn(min = 46.dp)
-                    ) { Text("导出加密备份") }
-                    OutlinedButton(
-                        onClick = {
-                            onRequestImportBackupFile(backupPass)
-                            backupPass = ""
-                        },
-                        enabled = backupPass.length >= 6,
-                        modifier = Modifier.weight(1f).heightIn(min = 46.dp)
-                    ) { Text("导入备份") }
-                }
-            }
-        }
-
-        // 算法自检卡
-        Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("KOTP 与标准 TOTP 本地向量自检", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                OutlinedButton(
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (state.appLockEnabled) {
+                Spacer(Modifier.height(DkSpacing.sm))
+                DkButton(
+                    text = "关闭应用锁",
+                    enabled = !saving,
+                    variant = DkButtonVariant.Text,
                     onClick = {
-                        val keyA1 = "0482-0C20-A0RK-4CSM-6MV3-EE1S-60RK-4CSM-6MV3-EE1S-61DD-JWH6"
-                        val kotpOk = KeyPayload.parse(keyA1).use { p ->
-                            OffOtpEngine.generate(p, 0L).code == "394840" &&
-                                OffOtpEngine.generate(p, 1797936240L).code == "007476" &&
-                                OffOtpEngine.generate(p, 1797936000L).code == "613498"
-                        }
-                        val stdOk = StandardOtpEngine.generateHotp(
-                            "12345678901234567890".toByteArray(), 0L, StandardOtpAlgorithm.SHA1, 6
-                        ) == "755224"
-                        selfTestText = if (kotpOk && stdOk) "✓ KOTP（含 007476 双前导零）与 RFC 6238/4226 向量均通过" else "✕ 自检异常"
+                        controller.disableAppLock()
+                        showAppLockSheet = false
                     },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                ) { Text("运行离线向量自检") }
-                selfTestText?.let { Text(it, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace) }
-            }
-        }
-
-        // 版本信息卡
-        Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("当前版本", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(
-                    text = "KOTP Android v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
     }
 
-    if (confirmDisableFlagSecure) {
-        AlertDialog(
-            onDismissRequest = { confirmDisableFlagSecure = false },
-            title = { Text("确认关闭主界面防截屏保护？") },
-            text = { Text("关闭后主界面的动态口令可能被截屏、录屏或出现在后台最近任务缩略图中。注意：导入密钥页仍会强制开启防截屏。") },
-            confirmButton = {
-                Button(onClick = {
-                    controller.setUserScreenCaptureProtection(false)
-                    confirmDisableFlagSecure = false
-                }) { Text("了解风险并关闭") }
-            },
-            dismissButton = { OutlinedButton(onClick = { confirmDisableFlagSecure = false }) { Text("保持开启") } }
-        )
+    // 导出 / 导入加密备份弹层
+    backupSheetMode?.let { mode ->
+        var pass by remember { mutableStateOf("") }
+        var processing by remember { mutableStateOf(false) }
+        val isExport = mode == BackupSheetMode.EXPORT
+        DkBottomSheet(
+            visible = true,
+            onDismiss = { if (!processing) backupSheetMode = null },
+            title = if (isExport) "导出加密备份" else "导入加密备份",
+        ) {
+            DkText(
+                text = if (isExport) {
+                    "请为备份文件设置一个密码（至少 6 位），恢复时需使用相同密码。"
+                } else {
+                    "输入导出时设置的备份密码，随后选择 .kotp 备份文件，已有条目不会被覆盖。"
+                },
+                style = DkTextStyle.Caption,
+            )
+            Spacer(Modifier.height(DkSpacing.md))
+            DkPasswordField(
+                value = pass,
+                onValueChange = { pass = it },
+                label = "备份密码（至少 6 位）",
+                enabled = !processing,
+            )
+            Spacer(Modifier.height(DkSpacing.lg))
+            DkButton(
+                text = if (processing) "正在加密…" else if (isExport) "选择保存位置" else "选择备份文件",
+                enabled = !processing && pass.length >= 6,
+                onClick = {
+                    val secret = pass
+                    if (isExport) {
+                        processing = true
+                        scope.launch {
+                            val bytes = withContext(Dispatchers.IO) { controller.exportEncryptedVault(secret) }
+                            processing = false
+                            if (bytes != null) {
+                                backupSheetMode = null
+                                onExportBackupBytes(bytes)
+                            }
+                        }
+                    } else {
+                        backupSheetMode = null
+                        onRequestImportBackupFile(secret)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 
 @Composable
-private fun MobileLockScreen(banner: String?, onDismissBanner: () -> Unit, onUnlock: (String) -> Unit) {
+private fun LockScreen(
+    banner: String?,
+    onDismissBanner: () -> Unit,
+    onUnlock: suspend (String) -> Boolean,
+) {
+    val colors = dkColors()
+    val scope = rememberCoroutineScope()
     var pass by remember { mutableStateOf("") }
-    Column(
-        modifier = Modifier.fillMaxSize().padding(28.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
+    var unlocking by remember { mutableStateOf(false) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.background)
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .imePadding()
+            .padding(DkSpacing.xxl),
+        contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(48.dp))
-        Spacer(Modifier.height(12.dp))
-        Text("本地加密金库已锁定", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(16.dp))
-        OutlinedTextField(
-            value = pass,
-            onValueChange = { pass = it },
-            label = { Text("输入应用锁口令") },
-            visualTransformation = PasswordVisualTransformation(),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-        banner?.let {
-            Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
-                TextButton(onClick = onDismissBanner) { Text("好") }
+        DkCard(
+            modifier = Modifier
+                .widthIn(max = DkLayout.dialogMaxWidth)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            contentPadding = PaddingValues(DkSpacing.xxl),
+            cornerRadius = DkRadius.xl,
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(DkSpacing.md),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .background(colors.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    DkIcon(Icons.Default.Lock, tint = colors.onPrimaryContainer)
+                }
+                DkText("Verify 已锁定", style = DkTextStyle.Title)
+                DkText(
+                    text = "输入应用锁密码查看验证码",
+                    style = DkTextStyle.Caption,
+                    color = colors.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(DkSpacing.xs))
+                DkPasswordField(
+                    value = pass,
+                    onValueChange = {
+                        pass = it
+                        if (banner != null) onDismissBanner()
+                    },
+                    label = "应用锁密码",
+                    enabled = !unlocking,
+                )
+                if (banner != null) {
+                    DkWarningCard(message = banner)
+                }
+                DkButton(
+                    text = if (unlocking) "验证中…" else "解锁",
+                    enabled = pass.isNotEmpty() && !unlocking,
+                    onClick = {
+                        val candidate = pass
+                        unlocking = true
+                        scope.launch {
+                            onUnlock(candidate)
+                            unlocking = false
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
-        Spacer(Modifier.height(16.dp))
-        Button(
-            onClick = { onUnlock(pass) },
-            enabled = pass.isNotEmpty(),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-        ) { Text("解锁") }
     }
 }

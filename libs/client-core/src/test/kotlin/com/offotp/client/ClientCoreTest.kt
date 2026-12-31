@@ -71,6 +71,35 @@ class ClientCoreTest {
     }
 
     @Test
+    fun `universal PairingRequest parses kotp, offotp, and otpauth URIs while rejecting untrusted schemes`() {
+        val kotp = com.offotp.client.state.PairingRequest.parse("kotp://v1?k=$keyA1&label=MyWebApp")
+        assertNotNull(kotp)
+        assertEquals("MyWebApp", kotp?.label)
+        assertEquals("XAEH-T2WW", kotp?.checkCode)
+        assertEquals(com.offotp.client.state.PairingKind.KOTP, kotp?.kind)
+
+        val offotp = com.offotp.client.state.PairingRequest.parse("offotp://v1?k=$keyA1")
+        assertNotNull(offotp)
+        assertEquals("XAEH-T2WW", offotp?.checkCode)
+
+        val totp = com.offotp.client.state.PairingRequest.parse(
+            "otpauth://totp/GitHub:alice?secret=JBSWY3DPEHPK3PXP&issuer=GitHub"
+        )
+        assertNotNull(totp)
+        assertEquals("GitHub (alice)", totp?.label)
+        assertEquals(com.offotp.client.state.PairingKind.TOTP, totp?.kind)
+
+        val hotp = com.offotp.client.state.PairingRequest.parse(
+            "otpauth://hotp/Corp:ops?secret=JBSWY3DPEHPK3PXP&issuer=Corp&counter=5"
+        )
+        assertNotNull(hotp)
+        assertEquals(com.offotp.client.state.PairingKind.HOTP, hotp?.kind)
+
+        assertNull(com.offotp.client.state.PairingRequest.parse("https://example.com/phish"))
+        assertNull(com.offotp.client.state.PairingRequest.parse("kotp://v1?k=INVALID"))
+    }
+
+    @Test
     fun `V1 encrypted backup imports and deduplicates`(@TempDir dir: Path) {
         val repo = VaultRepository(fakeBridge(dir), fastProfile)
         assertTrue(repo.tryAutoUnlockIfNoAppLock())

@@ -15,13 +15,8 @@ local.properties
 .DS_Store
 Thumbs.db
 
-# 离线验证方本地账本与临时导出
-*.sqlite
-*.sqlite-wal
-*.sqlite-shm
+# 备份、产物与临时文件
 *.kotp
-offotp-verifier-ledger-backup.json
-public-manifest.json
 /dist/
 *.log
 *.apk

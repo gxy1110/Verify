@@ -12,7 +12,7 @@ val versionProps = Properties().apply {
         versionPropsFile.inputStream().use { load(it) }
     }
 }
-val appVersionName = versionProps.getProperty("androidVersion")?.trim()?.takeIf { it.isNotEmpty() } ?: "1.1.1"
+val appVersionName = versionProps.getProperty("androidVersion")?.trim()?.takeIf { it.isNotEmpty() } ?: "1.3.0"
 val appVersionCode = run {
     val parts = appVersionName.split('.').mapNotNull { it.toIntOrNull() }
     val major = parts.getOrElse(0) { 1 }
@@ -80,7 +80,7 @@ android {
             applicationIdSuffix = ".preview"
             versionNameSuffix = "-preview"
             ndk {
-                // Debug 保留 x86_64 便于本地模拟器联调
+                // Debug 保留 x86_64 便于模拟器联调
                 abiFilters += listOf("arm64-v8a", "x86_64")
             }
         }
@@ -151,9 +151,12 @@ dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
     implementation(project(":design-core"))
     implementation(project(":design-components"))
+    implementation(project(":client-core"))
+    implementation(libs.androidx.core.ktx)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.miuix.ui)
-    implementation(project(":client-core"))
+    implementation(libs.miuix.blur)
+    implementation(libs.miuix.glass)
     implementation(libs.coroutines.android)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.ui)
