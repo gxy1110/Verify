@@ -27,6 +27,7 @@ import com.offotp.client.state.TokenFilter
 import com.offotp.client.vault.TokenEntryKind
 import com.offotp.core.*
 
+import kotlinx.coroutines.*
 import dev.daji.designkit.core.theme.DkTheme
 import dev.daji.designkit.core.theme.DkUiMode
 import dev.daji.designkit.ui.DkCard
@@ -57,6 +58,7 @@ fun MobileApp(
     var activeTab by remember { mutableStateOf(MobileTab.TOKENS) }
     var showImportOverlay by remember { mutableStateOf(false) }
 
+    val uiScope = rememberCoroutineScope()
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("appearance", 0) }
     var miuix by remember { mutableStateOf(prefs.getBoolean("miuix", false)) }
@@ -76,7 +78,7 @@ fun MobileApp(
     DkTheme(uiMode = if (miuix) DkUiMode.Miuix else DkUiMode.Material) {
         Surface(Modifier.fillMaxSize()) {
             if (state.locked) {
-                MobileLockScreen(state.bannerMessage, controller::dismissBanner) { controller.unlock(it) }
+                MobileLockScreen(state.bannerMessage, controller::dismissBanner) { val pass = it; uiScope.launch(Dispatchers.IO) { controller.unlock(pass) } }
                 return@Surface
             }
             BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -123,7 +125,7 @@ fun MobileApp(
                         }
                         Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
                           Column(Modifier.widthIn(max = if (showNav && activeTab == MobileTab.TOKENS) 1180.dp else 660.dp).fillMaxSize()) {
-                            val message = state.bannerMessage ?: state.clipboardNotice?.let { "已复制口令，将尝试在 30 秒后清除" }
+                            val message = state.bannerMessage ?: if (state.clockWarning) "设备时间异常，请校正本机时钟后再使用动态口令。" else state.clipboardNotice?.let { "已复制口令，将尝试在 30 秒后清除" }
                             if (message != null) Surface(color = if (state.bannerIsError) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer) {
                                 Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text(message, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
@@ -525,6 +527,8 @@ private fun MobileSettingsTab(
     miuix: Boolean,
     changeStyle: (Boolean) -> Unit
 ) {
+    val scope = rememberCoroutineScope()
+    var exporting by remember { mutableStateOf(false) }
     var lockPass by remember { mutableStateOf("") }
     var backupPass by remember { mutableStateOf("") }
     var confirmDisableFlagSecure by remember { mutableStateOf(false) }
@@ -573,7 +577,10 @@ private fun MobileSettingsTab(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     Button(
-                        onClick = { if (controller.setAppLockPassphrase(lockPass)) lockPass = "" },
+                        onClick = {
+                            val pass = lockPass
+                            scope.launch { if (withContext(Dispatchers.IO) { controller.setAppLockPassphrase(pass) }) lockPass = "" }
+                        },
                         enabled = lockPass.length >= 6,
                         modifier = Modifier.weight(1f).heightIn(min = 46.dp)
                     ) { Text(if (state.appLockEnabled) "更新应用锁" else "开启应用锁") }
@@ -595,13 +602,15 @@ private fun MobileSettingsTab(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     Button(
                         onClick = {
-                            val bytes = controller.exportEncryptedVault(backupPass)
-                            if (bytes != null) {
-                                onExportBackupBytes(bytes)
-                                backupPass = ""
+                            exporting = true
+                            val pass = backupPass
+                            scope.launch {
+                                val bytes = withContext(Dispatchers.IO) { controller.exportEncryptedVault(pass) }
+                                if (bytes != null) { onExportBackupBytes(bytes); backupPass = "" }
+                                exporting = false
                             }
                         },
-                        enabled = backupPass.length >= 6,
+                        enabled = !exporting && backupPass.length >= 6,
                         modifier = Modifier.weight(1f).heightIn(min = 46.dp)
                     ) { Text("导出加密备份") }
                     OutlinedButton(

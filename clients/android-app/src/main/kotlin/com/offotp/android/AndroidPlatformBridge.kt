@@ -12,7 +12,7 @@ import com.offotp.client.platform.PlatformBridge
 import java.nio.file.Path
 
 /**
- * Android 11+ (API 30+) 原生安全能力桥接：
+ * Android 7+ (API 24+) 原生安全能力桥接：
  * - Android 13+ (API 33+) 复制动态口令自动附加 EXTRA_IS_SENSITIVE 隐藏剪贴板弹窗与输入法历史
  * - 动态控制 FLAG_SECURE（防截屏/防录屏/防后台任务缩略图泄露）
  */

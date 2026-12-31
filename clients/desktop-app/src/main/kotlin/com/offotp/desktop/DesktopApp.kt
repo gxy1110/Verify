@@ -39,6 +39,7 @@ import java.awt.Frame
 import java.io.File
 import java.nio.file.Files
 import java.time.Instant
+import kotlinx.coroutines.*
 
 enum class DesktopPane {
     TOKEN_DETAIL,
@@ -236,7 +237,7 @@ private fun DesktopTopBar(
                 Column {
                     Text("KOTP 动态口令与谷歌身份验证器", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(
-                    text = "本机时钟 · 离线运行", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = if (state.clockWarning) "设备时间异常，请校正系统时钟" else "本机时钟 · 离线运行", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -778,8 +779,29 @@ private fun DesktopSettingsPane(
     controller: AppController,
     onBack: () -> Unit
 ) {
-    var newLockPass by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
     var backupPass by remember { mutableStateOf("") }
+    var processing by remember { mutableStateOf(false) }
+    fun backup(file: File, export: Boolean) {
+        if (processing) return
+        val pass = backupPass
+        processing = true
+        scope.launch {
+            try {
+                val success = withContext(Dispatchers.IO) {
+                    if (export) {
+                        val bytes = controller.exportEncryptedVault(pass) ?: return@withContext false
+                        Files.write(file.toPath(), bytes)
+                        true
+                    } else controller.importEncryptedVault(Files.readAllBytes(file.toPath()), pass)
+                }
+                if (success) backupPass = ""
+            } catch (_: java.io.IOException) {
+                controller.fileFailure()
+            } finally { processing = false }
+        }
+    }
+    var newLockPass by remember { mutableStateOf("") }
     var selfTestMsg by remember { mutableStateOf<String?>(null) }
 
     Column(
@@ -836,28 +858,15 @@ private fun DesktopSettingsPane(
                     )
                     Button(
                         onClick = {
-                            val data = controller.exportEncryptedVault(backupPass)
-                            if (data != null) {
-                                val out = pickFile(save = true, title = "保存加密金库备份 (.kotp)")
-                                if (out != null) {
-                                    Files.write(out.toPath(), data)
-                                    backupPass = ""
-                                }
-                            }
+                            pickFile(save = true, title = "保存加密金库备份 (.kotp)")?.let { backup(it, true) }
                         },
-                        enabled = backupPass.length >= 6
+                        enabled = !processing && backupPass.length >= 6
                     ) { Text("导出加密备份") }
                     OutlinedButton(
                         onClick = {
-                            val src = pickFile(save = false, title = "选择加密金库备份 (.kotp)")
-                            if (src != null) {
-                                val bytes = Files.readAllBytes(src.toPath())
-                                if (controller.importEncryptedVault(bytes, backupPass)) {
-                                    backupPass = ""
-                                }
-                            }
+                            pickFile(save = false, title = "选择加密金库备份 (.kotp)")?.let { backup(it, false) }
                         },
-                        enabled = backupPass.length >= 6
+                        enabled = !processing && backupPass.length >= 6
                     ) { Text("导入备份") }
                 }
             }

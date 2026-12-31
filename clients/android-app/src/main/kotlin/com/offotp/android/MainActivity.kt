@@ -44,9 +44,11 @@ class MainActivity : ComponentActivity() {
     private var pendingExportBytes: ByteArray? = null
     private var pendingImportPass: String? = null
 
+    private var scanning = false
     private val qrScanLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
+        scanning = false
         if (result.resultCode == RESULT_OK) {
             pendingScannedQr = result.data?.getStringExtra(OfflineQrScannerActivity.EXTRA_QR_TEXT)
         }
@@ -107,6 +109,7 @@ class MainActivity : ComponentActivity() {
                 pendingScannedQr = pendingScannedQr,
                 onConsumeScannedQr = { pendingScannedQr = null },
                 onLaunchOfflineQrScan = {
+                    scanning = true
                     qrScanLauncher.launch(Intent(this@MainActivity, OfflineQrScannerActivity::class.java))
                 },
                 onExportBackupBytes = { bytes ->
@@ -120,6 +123,13 @@ class MainActivity : ComponentActivity() {
             )
             }
         }
+    }
+
+    override fun onStop() {
+        // Lock when leaving Verify, including switching back to GridLens.
+        if (::controller.isInitialized && !isChangingConfigurations && pendingImportPass == null &&
+            pendingExportBytes == null && !scanning) controller.lockVault()
+        super.onStop()
     }
 
     override fun onDestroy() {

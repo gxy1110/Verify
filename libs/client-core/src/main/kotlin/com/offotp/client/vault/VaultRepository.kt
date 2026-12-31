@@ -65,6 +65,7 @@ class VaultRepository(
     private var activePassphrase: CharArray? = null
     private var entriesCache: MutableList<StoredKeyEntry> = mutableListOf()
 
+    @Synchronized
     fun loadSettings(): ClientSettings {
         if (!Files.exists(settingsFile)) {
             return ClientSettings(appLockEnabled = !Files.exists(autoKeyFile) && Files.exists(vaultFile))
@@ -77,6 +78,7 @@ class VaultRepository(
         )
     }
 
+    @Synchronized
     fun saveSettings(settings: ClientSettings) {
         val props = Properties().apply {
             setProperty("screenCaptureProtected", settings.screenCaptureProtected.toString())
@@ -87,11 +89,14 @@ class VaultRepository(
         Files.move(tmp, settingsFile, StandardCopyOption.REPLACE_EXISTING)
     }
 
+    @Synchronized
     fun isAppLockEnabled(): Boolean = loadSettings().appLockEnabled
 
+    @Synchronized
     fun isUnlocked(): Boolean = activePassphrase != null
 
     /** 若未设应用锁，自动使用本地随机密钥解锁/初始化空金库 */
+    @Synchronized
     fun tryAutoUnlockIfNoAppLock(): Boolean {
         if (isAppLockEnabled()) return false
         if (Files.notExists(vaultFile)) check(Files.notExists(autoKeyFile) && Files.notExists(settingsFile)) { "口令库文件丢失" }
@@ -101,6 +106,7 @@ class VaultRepository(
         return true
     }
 
+    @Synchronized
     fun unlockWithPassphrase(passphrase: CharArray): List<StoredKeyEntry> {
         val passCopy = passphrase.copyOf()
         if (Files.notExists(vaultFile)) {
@@ -124,18 +130,21 @@ class VaultRepository(
         }
     }
 
+    @Synchronized
     fun lockNow() {
         activePassphrase?.let { CryptoUtils.wipe(it) }
         activePassphrase = null
         entriesCache.clear()
     }
 
+    @Synchronized
     fun listEntries(): List<StoredKeyEntry> {
         ensureUnlocked()
         return entriesCache.toList()
     }
 
     /** 导入单枚 KOTP 密钥（支持 48 位 Crockford、offotp://v1、kotp://v1） */
+    @Synchronized
     fun importKey(rawInput: String, customLabel: String?, nowUtcSec: Long = System.currentTimeMillis() / 1000L): StoredKeyEntry {
         ensureUnlocked()
         val parsed = KeyPayload.parseInputOrUri(rawInput)
@@ -168,6 +177,7 @@ class VaultRepository(
      * - otpauth://totp/... 与 otpauth://hotp/... （标准谷歌身份验证器）
      * - offotp://v1 / kotp://v1 / 48 位 Crockford Base32 （KOTP 自定义离线算法）
      */
+    @Synchronized
     fun importSmart(
         rawInput: String,
         customLabel: String? = null,
@@ -196,6 +206,7 @@ class VaultRepository(
     }
 
     /** 手工导入标准 Google Authenticator TOTP / HOTP 账号 */
+    @Synchronized
     fun importStandardManual(
         type: StandardOtpType,
         secretBase32: String,
@@ -263,6 +274,7 @@ class VaultRepository(
     }
 
     /** 递增 HOTP 条目计数并持久化 */
+    @Synchronized
     fun incrementHotpCounter(keyId: String): Long? {
         ensureUnlocked()
         val idx = entriesCache.indexOfFirst { it.keyId == keyId && it.kind == TokenEntryKind.STANDARD_HOTP }
@@ -273,6 +285,7 @@ class VaultRepository(
         return next
     }
 
+    @Synchronized
     fun deleteKey(keyId: String): Boolean {
         ensureUnlocked()
         val removed = entriesCache.removeAll { it.keyId == keyId }
@@ -280,6 +293,7 @@ class VaultRepository(
         return removed
     }
 
+    @Synchronized
     fun renameKey(keyId: String, newLabel: String) {
         ensureUnlocked()
         val clean = newLabel.trim().take(OffOtpSpec.MAX_LABEL_LENGTH)
@@ -292,6 +306,7 @@ class VaultRepository(
     }
 
     /** 开启或修改应用锁口令（立刻用新口令重加密金库，并粉碎旧设备自动密钥文件） */
+    @Synchronized
     fun enableOrChangeAppLock(newPassphrase: CharArray) {
         ensureUnlocked()
         require(newPassphrase.size >= 6) { "应用锁口令至少需要 6 位字符" }
@@ -303,6 +318,7 @@ class VaultRepository(
     }
 
     /** 关闭应用锁（降级回设备自动随机密钥落盘加密） */
+    @Synchronized
     fun disableAppLock() {
         ensureUnlocked()
         val autoPass = loadOrCreateAutoKey()
@@ -313,6 +329,7 @@ class VaultRepository(
     }
 
     /** 使用独立导出密码生成加密金库备份字节 */
+    @Synchronized
     fun exportEncryptedBackup(exportPassphrase: CharArray): ByteArray {
         ensureUnlocked()
         require(exportPassphrase.size >= 6) { "导出备份密码至少需要 6 位字符" }
@@ -325,21 +342,23 @@ class VaultRepository(
     }
 
     /** 解密外部加密备份并按 keyId 自动查重合并（兼容 V1 与 V2 备份） */
+    @Synchronized
     fun importEncryptedBackup(backupBytes: ByteArray, exportPassphrase: CharArray): BackupImportSummary {
         ensureUnlocked()
         val plain = VaultCrypto.decrypt(backupBytes, exportPassphrase)
         try {
             val incoming = deserializeEntries(plain)
+            val staged = entriesCache.toMutableList()
             var imported = 0
             var duplicates = 0
             for (item in incoming) {
                 when (item.kind) {
                     TokenEntryKind.KOTP -> {
                         KeyPayload.parse(item.encodedKey).use { p ->
-                            if (entriesCache.any { it.keyId == p.keyId }) {
+                            if (staged.any { it.keyId == p.keyId }) {
                                 duplicates++
                             } else {
-                                entriesCache.add(
+                                staged.add(
                                     StoredKeyEntry(
                                         keyId = p.keyId,
                                         fingerprint = p.fingerprint,
@@ -367,10 +386,15 @@ class VaultRepository(
                             counter = item.counter
                         )
                         val (id, fp) = acc.computeIdentity()
-                        if (entriesCache.any { it.keyId == id }) {
+                        val index = staged.indexOfFirst { it.keyId == id }
+                        if (index >= 0) {
+                            val old = staged[index]
+                            if (old.kind == TokenEntryKind.STANDARD_HOTP && old.counter < item.counter) {
+                                staged[index] = old.copy(counter = item.counter)
+                            }
                             duplicates++
                         } else {
-                            entriesCache.add(
+                            staged.add(
                                 item.copy(
                                     keyId = id,
                                     fingerprint = fp,
@@ -382,7 +406,10 @@ class VaultRepository(
                     }
                 }
             }
-            if (imported > 0) persistVaultLocked()
+            if (staged != entriesCache) {
+                persistVaultLocked(staged)
+                entriesCache = staged
+            }
             return BackupImportSummary(imported, duplicates)
         } finally {
             CryptoUtils.wipe(plain)
@@ -393,9 +420,9 @@ class VaultRepository(
         check(activePassphrase != null) { "金库处于锁定状态，请先解锁" }
     }
 
-    private fun persistVaultLocked() {
+    private fun persistVaultLocked(entries: List<StoredKeyEntry> = entriesCache) {
         val pass = activePassphrase ?: error("Vault locked")
-        val plain = serializeEntries(entriesCache)
+        val plain = serializeEntries(entries)
         val encrypted = try {
             VaultCrypto.encrypt(plain, pass, kdfProfile)
         } finally {

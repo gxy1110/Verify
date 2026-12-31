@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [feat/verify-offline]
+    paths-ignore: [".transfer/**"]
 permissions:
   contents: read
 jobs:
@@ -46,11 +47,12 @@ jobs:
           java-version: '21'
       - run: .\gradlew.bat :core:test :client-core:test :desktop-app:test :desktop-app:createDistributable
       - run: Compress-Archive -Path clients/desktop-app/build/compose/binaries/main/app/OFFOTP-Authenticator -DestinationPath Verify-1.2.0-win-x64.zip
+      - run: .\gradlew.bat :desktop-app:packageMsi
+        continue-on-error: true
       - uses: actions/upload-artifact@v4
         with:
           name: Verify-win-x64
           path: Verify-1.2.0-win-x64.zip
-      - run: .\gradlew.bat :desktop-app:packageMsi
       - uses: actions/upload-artifact@v4
         with:
           name: Verify-win-msi

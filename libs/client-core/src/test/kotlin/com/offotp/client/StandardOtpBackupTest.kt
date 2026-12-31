@@ -10,7 +10,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.charset.StandardCharsets
 import java.nio.file.Path
 
-class VaultwardenAndStandardOtpTest {
+class StandardOtpBackupTest {
 
     private val fastProfile = VaultCrypto.KdfProfile(memoryKiB = 4096, iterations = 1, parallelism = 1)
 
@@ -67,5 +67,10 @@ class VaultwardenAndStandardOtpTest {
         val s2 = repo2.importEncryptedBackup(backupBytes, "BackupPass#99".toCharArray())
         assertEquals(0, s2.importedCount)
         assertEquals(3, s2.duplicateSkippedCount)
+        reopened.incrementHotpCounter(hotp.keyId)
+        val later = reopened.exportEncryptedBackup("BackupPass#99".toCharArray())
+        repo2.importEncryptedBackup(later, "BackupPass#99".toCharArray())
+        repo2.importEncryptedBackup(backupBytes, "BackupPass#99".toCharArray())
+        assertEquals(2L, repo2.listEntries().first { it.keyId == hotp.keyId }.counter)
     }
 }

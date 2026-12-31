@@ -3,13 +3,10 @@ package com.offotp.client
 import com.offotp.client.platform.PlatformBridge
 import com.offotp.client.vault.VaultRepository
 import com.offotp.core.*
-import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
-import java.io.IOException
 import java.nio.file.Path
-import javax.net.ssl.SSLHandshakeException
 
 class ClientCoreTest {
 
@@ -61,5 +58,48 @@ class ClientCoreTest {
         val s2 = repo2.importEncryptedBackup(backupBytes, "ExportBackup#88".toCharArray())
         assertEquals(0, s2.importedCount)
         assertEquals(1, s2.duplicateSkippedCount)
+    }
+
+    @Test
+    fun `GridLens handoff requires a matching KOTP label`() {
+        val uri = "kotp://v1?k=$keyA1&label=GridLens%20%C2%B7%20A013FE58"
+        val request = com.offotp.client.state.GridLensRequest.parse(uri)
+        assertEquals("XAEH-T2WW", request?.fingerprint)
+        assertEquals("GridLens · A013FE58", request?.label)
+        assertNull(com.offotp.client.state.GridLensRequest.parse(uri.replace("GridLens", "untrusted")))
+        assertNull(com.offotp.client.state.GridLensRequest.parse("https://invalid.local"))
+    }
+
+    @Test
+    fun `V1 encrypted backup imports and deduplicates`(@TempDir dir: Path) {
+        val repo = VaultRepository(fakeBridge(dir), fastProfile)
+        assertTrue(repo.tryAutoUnlockIfNoAppLock())
+        val pass = "fixture-pass".toCharArray()
+        val raw = "OFFOTP-ENTRIES-V1\nold\told\t00\t1\t1797936000\t$keyA1\tLegacy"
+        val backup = VaultCrypto.encrypt(raw.toByteArray(), pass, fastProfile)
+        assertEquals(1, repo.importEncryptedBackup(backup, pass).importedCount)
+        assertEquals(1, repo.importEncryptedBackup(backup, pass).duplicateSkippedCount)
+        assertEquals("Legacy", repo.listEntries().single().label)
+    }
+
+    @Test
+    fun `missing key or vault does not replace existing data`(@TempDir dir: Path) {
+        val repo = VaultRepository(fakeBridge(dir), fastProfile)
+        repo.tryAutoUnlockIfNoAppLock()
+        repo.importKey(keyA1, "fixture")
+        repo.lockNow()
+        val file = dir.resolve("vault.kotp")
+        val backup = java.nio.file.Files.readAllBytes(file)
+        java.nio.file.Files.move(file, dir.resolve("side"))
+        assertThrows(IllegalStateException::class.java) {
+            VaultRepository(fakeBridge(dir), fastProfile).tryAutoUnlockIfNoAppLock()
+        }
+        assertFalse(java.nio.file.Files.exists(file))
+        java.nio.file.Files.move(dir.resolve("side"), file)
+        java.nio.file.Files.write(dir.resolve(".local-device-key"), byteArrayOf(1))
+        assertThrows(IllegalStateException::class.java) {
+            VaultRepository(fakeBridge(dir), fastProfile).tryAutoUnlockIfNoAppLock()
+        }
+        assertArrayEquals(backup, java.nio.file.Files.readAllBytes(file))
     }
 }

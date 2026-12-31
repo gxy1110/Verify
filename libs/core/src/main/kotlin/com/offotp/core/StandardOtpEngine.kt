@@ -235,7 +235,7 @@ object StandardOtpEngine {
         )
     }
 
-    /** 兼容 Vaultwarden login.totp 字段（可能是纯 Base32 密钥或完整 otpauth:// URI） */
+    /** 解析原始 Base32 密钥或完整 otpauth URI */
     fun parseTotpOrRawSecret(raw: String, fallbackLabel: String = ""): StandardOtpAccount {
         val trimmed = raw.trim()
         if (trimmed.startsWith("otpauth://", ignoreCase = true)) {

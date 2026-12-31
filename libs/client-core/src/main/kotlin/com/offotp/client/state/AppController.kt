@@ -59,6 +59,7 @@ class AppController(
         val selectedKeyId: String? = null,
         val searchQuery: String = "",
         val tokenFilter: TokenFilter = TokenFilter.ALL,
+        val clockWarning: Boolean = false,
         val effectiveUtcSec: Long = 0L,
         val remainingSeconds: Int = 30,
         val progress: Float = 1f,
@@ -113,14 +114,13 @@ class AppController(
         tickerJob?.cancel()
         tickerJob = scope.launch {
             while (isActive) {
-                if (vault.isUnlocked()) {
-                    refreshCodes()
-                }
+                refreshCodes()
                 delay(500L)
             }
         }
     }
 
+    @Synchronized
     fun refreshCodes() {
         if (!vault.isUnlocked()) return
         val st = _state.value
@@ -219,7 +219,8 @@ class AppController(
             it.copy(
                 items = live,
                 selectedKeyId = selected,
-                effectiveUtcSec = utcSec,
+                clockWarning = utcSec < 1767225600L || utcSec + 2 < st.effectiveUtcSec,
+                effectiveUtcSec = maxOf(utcSec, st.effectiveUtcSec),
                 remainingSeconds = rem,
                 progress = prog
             )
@@ -236,11 +237,15 @@ class AppController(
         } catch (e: OffOtpException) {
             setBanner(e.errorCode.userMessage, isError = true)
             false
+        } catch (_: Exception) {
+            setBanner("本地口令库不可读，请检查存储或从副本恢复。", true)
+            false
         } finally {
             CryptoUtils.wipe(chars)
         }
     }
 
+    @Synchronized
     fun lockVault() {
         if (!_state.value.appLockEnabled) return
         vault.lockNow()
@@ -473,6 +478,8 @@ class AppController(
             CryptoUtils.wipe(chars)
         }
     }
+
+    fun fileFailure() = setBanner("无法读写备份，请检查文件权限与存储空间", true)
 
     fun dismissBanner() {
         bannerAutoDismissJob?.cancel()
