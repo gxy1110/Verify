@@ -2,8 +2,7 @@ name: Verify offline packages
 on:
   workflow_dispatch:
   push:
-    branches: [feat/verify-offline]
-    paths-ignore: [".transfer/**"]
+    branches: [main]
 permissions:
   contents: read
 jobs:
